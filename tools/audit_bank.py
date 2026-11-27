@@ -137,7 +137,7 @@ def check(prog, d):
     """The targets of the family of the program: a list of failed criteria."""
     fam = FAMILY[prog // 8]
     bad = []
-    tgt = g.TARGET_RMS
+    tgt = g.TARGET_RMS * 10 ** (g.LEVEL_OFFSET_DB.get(prog, 0) / 20)
     db = lambda a, b: 20 * np.log10((a + 1e-9) / (b + 1e-9))   # noqa: E731
 
     if fam in ("piano", "guitar", "ethnic", "chromatic", "strings", "bass") and prog % 8 not in SUSTAINED.get(fam, ()):
@@ -183,8 +183,9 @@ def check(prog, d):
         bad.append("note 96 non-harmonic %.0f%%" % (100 * d["nonharm96"]))
     if fam not in ("percussive", "effects"):
         if d["lev09"] < -20:   # over before 0.3 s are: the loudest 50 ms
-            if abs(db(d["peak50"], g.SHORT_LEVEL)) > 2.0:
-                bad.append("50 ms level %+.1f dB" % db(d["peak50"], g.SHORT_LEVEL))
+            short = g.SHORT_LEVEL * 10 ** (g.LEVEL_OFFSET_DB.get(prog, 0) / 20)
+            if abs(db(d["peak50"], short)) > 2.0:
+                bad.append("50 ms level %+.1f dB" % db(d["peak50"], short))
         elif abs(db(d["rms03"], tgt)) > 2.0:
             bad.append("0.3 s level %+.1f dB" % db(d["rms03"], tgt))
     limit = 1.2 if fam in ("chromatic", "pad", "ensemble", "strings") else 0.9

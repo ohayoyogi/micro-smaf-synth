@@ -69,8 +69,9 @@ def piano(i):
 def chromatic(i):
     # a bell: the modulator is a high integer multiple, the carrier rings
     mods = [5, 4, 3, 7, 4, 4, 5, 5]
+    tls = [6, 7, 14, 9, 10, 11, 10, 13]   # the music box (2) keeps a soft, dark ring
     car_dr = [8, 7, 6, 4, 8, 6, 5, 7]
-    return patch(0, [op(m=pick(mods, i), tl=6 + i if i != 6 else 10, dr=7 if i in (3, 6) else 9, sl=11 if i == 3 else 10 if i == 6 else 14), op(m=1, tl=2, dr=car_dr[i], sr=3, sl=10, rr=7)],
+    return patch(0, [op(m=pick(mods, i), tl=tls[i], dr=7 if i in (3, 6) else 9, sl=11 if i == 3 else 10 if i == 6 else 14), op(m=1, tl=2, dr=car_dr[i], sr=3, sl=10, rr=7)],
                  fb=2 if i == 6 else 0)
 
 
@@ -223,8 +224,8 @@ def pipe(i):
 
 
 def synth_lead(i):
-    if i == 0:   # square
-        return patch(1, [op(w=6, m=1, tl=4, ar=14, rr=9), op(w=7, m=1, tl=10, ar=14, rr=9, dt=1)], fb=0)
+    if i == 0:   # square: a sine with a faint square behind it, so it is round rather than buzzy
+        return patch(1, [op(w=0, m=1, tl=0, ar=9, rr=9), op(w=6, m=1, tl=12, ar=9, rr=9, dt=1)], fb=0)
     if i == 1:   # sawtooth
         return patch(1, [op(w=7, m=1, tl=4, ar=14, rr=9), op(w=7, m=1, tl=10, ar=14, rr=9, dt=1)], fb=0)
     if i == 2:   # calliope
@@ -498,6 +499,10 @@ RELEASE_LIMIT = {0: 0.9, 1: 1.2, 2: 0.9, 3: 0.9, 4: 0.9, 5: 1.2, 6: 1.2, 7: 0.9,
                  13: 0.9, 14: 0.9}
 
 
+# programs that sit this many dB off the common level: the music box is an accompaniment in most songs, and the round lead
+# has to be trimmed up to be as present as a buzzier one of the same RMS
+LEVEL_OFFSET_DB = {10: -5.0, 80: 3.0}
+
 SHORT_LEVEL = 3000.0   # the 50 ms level of a sound that is over before 0.3 s are
 
 
@@ -513,7 +518,7 @@ def normalise(patches, report=False):
         short = m.decay09(p) < -20
         for _ in range(4):
             r = m.level_short(p) if short else m.level(p)
-            db = 20 * math.log10((SHORT_LEVEL if short else TARGET_RMS) / r)
+            db = 20 * math.log10((SHORT_LEVEL if short else TARGET_RMS) * 10 ** (LEVEL_OFFSET_DB.get(prog, 0) / 20) / r)
             if db >= 0:   # too quiet: open the carriers one step at a time (0.75 dB each)
                 steps = max(1, round(db / 0.75))
                 carriers = CARRIERS[(p["n_ops"], p["alg"])]
