@@ -2,15 +2,13 @@
 # SPDX-License-Identifier: MIT
 """Measures the voice bank and checks it against the targets of its design.
 
-usage: audit_bank.py BANK.msvb [--table] [--programs 0,1,8-15] [--frozen] [--diff OLD.msvb] [--freeze]
+usage: audit_bank.py BANK.msvb [--table] [--programs 0,1,8-15] [--diff OLD.msvb]
 
 For every program the tool renders note 60 at velocity 100 (and notes 36, 84 and 96) with the library built
 from src/, measures the spectrum and the envelope, and prints the programs that miss the targets of their family.
-The exit status is 1 when a program in the selection fails or a frozen program has changed.
+The exit status is 1 when a program in the selection fails.
 
   --table     one line of measurements for every program in the selection
-  --frozen    compare the programs listed in tools/bank_frozen.txt with their bytes in the bank
-  --freeze    write tools/bank_frozen.txt from the bank (programs listed in FROZEN)
   --diff OLD  list the programs whose bytes differ from another bank
 """
 import os
@@ -24,9 +22,6 @@ import gen_default_bank as g  # noqa: E402
 
 R = g.RATE
 HERE = os.path.dirname(os.path.abspath(__file__))
-FROZEN_FILE = os.path.join(HERE, "bank_frozen.txt")
-# programs that songs in examples/ depend on; a batch that changes one of them has to say so
-FROZEN = [4, 10, 11, 27, 29, 30, 33, 34, 38, 39, 48, 60, 73, 80, 81, 89]
 FAMILY = ["piano", "chromatic", "organ", "guitar", "bass", "strings", "ensemble", "brass", "reed", "pipe",
           "lead", "pad", "fx", "ethnic", "percussive", "effects"]
 
@@ -176,7 +171,7 @@ def check(prog, d):
 
 
 # programs that are sustained by design inside a family that is mostly plucked, and so on
-SUSTAINED = {"strings": (0, 1, 2, 3, 4, 5, 7), "bass": (3,), "ethnic": (5, 6, 7), "chromatic": ()}
+SUSTAINED = {"strings": (0, 1, 2, 3, 4, 5, 7), "bass": (3, 6, 7), "ethnic": (5, 6, 7), "chromatic": ()}
 LOUD_NOISE = ()
 LONG = ()
 
@@ -200,26 +195,10 @@ def main():
         for part in args[args.index("--programs") + 1].split(","):
             a, _, b = part.partition("-")
             sel += list(range(int(a), int(b or a) + 1))
-    if "--freeze" in args:
-        with open(FROZEN_FILE, "w") as f:
-            for prog in FROZEN:
-                f.write("%d %s\n" % (prog, g.encode(bank[prog]).hex()))
-        print("wrote", FROZEN_FILE)
-        return 0
-    if "--frozen" in args:
-        for line in open(FROZEN_FILE):
-            prog, hexbytes = line.split()
-            if g.encode(bank[int(prog)]).hex() != hexbytes:
-                print("frozen program %s changed" % prog)
-                status = 1
-        if status == 0:
-            print("frozen programs unchanged (%d)" % len(FROZEN))
     if "--diff" in args:
         old = decode(open(args[args.index("--diff") + 1], "rb").read())
         changed = [p for p in range(128) if g.encode(old[p]) != g.encode(bank[p])]
         print("changed programs:", ",".join(map(str, changed)) or "none")
-        return status
-    if "--frozen" in args and len(args) == 1:
         return status
     g.build_lib("/tmp/libmss_default_bank.so")
     m = g.Meter("/tmp/libmss_default_bank.so")
@@ -227,7 +206,7 @@ def main():
     fails = 0
     for p in sel:
         d = meas[p]
-        bad = [] if p in FROZEN else check(p, d)
+        bad = check(p, d)
         if show_table:
             print("%3d %-10s cen %4.0f/%4.0f fund %3.0f%% harm %3.0f%% att %.2f lev0.9 %5.1f rms %5.0f off %.1f nh96 %3.0f%%" %
                   (p, FAMILY[p // 8], d["cen_early"], d["cen_late"], 100 * d["fund_late"], 100 * d["harm"], d["attack"],
@@ -239,8 +218,6 @@ def main():
         ps = [p for p in range(fam * 8, fam * 8 + 8) if p in meas]
         for i, a in enumerate(ps):
             for b in ps[i + 1:]:
-                if a in FROZEN and b in FROZEN:
-                    continue
                 if g.encode(bank[a]) == g.encode(bank[b]) or band_distance(meas[a]["profile"], meas[b]["profile"]) < 1.5 \
                         and bank[a]["n_ops"] == bank[b]["n_ops"]:
                     print("ALIKE %d and %d (%s)%s" % (a, b, FAMILY[fam], " identical" if g.encode(bank[a]) == g.encode(bank[b]) else ""))

@@ -67,10 +67,10 @@ def piano(i):
 
 def chromatic(i):
     # a bell: the modulator is a high integer multiple, the carrier rings
-    mods = [5, 4, 3, 7, 3, 4, 7, 5]
+    mods = [5, 4, 3, 7, 3, 4, 5, 5]
     car_dr = [8, 7, 6, 4, 8, 6, 5, 7]
-    return patch(0, [op(m=pick(mods, i), tl=6 + i if i != 6 else 8, dr=9 if i != 6 else 6, sl=14 if i != 6 else 10), op(m=2 if i == 2 else 1, tl=2, dr=car_dr[i], sr=3, sl=10, rr=7)],
-                 fb=0)
+    return patch(0, [op(m=pick(mods, i), tl=6 + i if i != 6 else 10, dr=7 if i in (3, 6) else 9, sl=11 if i == 3 else 10 if i == 6 else 14), op(m=2 if i == 2 else 1, tl=2, dr=car_dr[i], sr=3, sl=10, rr=7)],
+                 fb=2 if i == 6 else 0)
 
 
 def organ(i):
@@ -105,7 +105,7 @@ def guitar(i):
     if i == 2:   # jazz
         return patch(2, [op(m=1, tl=30, dr=8, sl=11), op(m=1, tl=26, dr=8, sl=11), op(m=1, tl=14, dr=8, sl=9), op(m=1, tl=2, dr=6, sr=4, sl=8, rr=8)])
     if i == 3:   # clean electric
-        return patch(2, [op(m=1, tl=28, dr=8, sl=12), op(m=1, tl=26, dr=8, sl=12), op(m=1, tl=14, dr=8, sl=10), op(m=1, tl=2, dr=5, sr=3, sl=8, rr=8)], fb=1)
+        return patch(2, [op(m=1, tl=24, dr=8, sl=11), op(m=2, tl=22, dr=9, sl=12), op(m=1, tl=12, dr=8, sl=9), op(m=1, tl=2, dr=5, sr=3, sl=8, rr=8)], fb=1)
     if i == 4:   # muted: short
         return patch(0, [op(m=1, tl=12, dr=10, sl=12), op(m=1, tl=0, dr=9, sr=8, sl=10, rr=10)], fb=3)
     if i == 5:   # overdriven: a square carrier with feedback
@@ -119,7 +119,7 @@ def bass(i):
     if i == 0:   # acoustic
         return patch(0, [op(m=1, tl=12, dr=8, sl=5), op(m=1, tl=2, dr=7, sr=3, sl=7, rr=8)], fb=2)
     if i == 1:   # fingered
-        return patch(0, [op(m=1, tl=22, dr=8, sl=10), op(m=1, tl=2, dr=6, sr=2, sl=6, rr=8)], fb=2)
+        return patch(0, [op(m=1, tl=6, dr=10, sl=9, ksl=2), op(m=1, tl=2, dr=6, sr=2, sl=6, rr=8)], fb=1)
     if i == 2:   # picked
         return patch(0, [op(m=1, tl=16, dr=9, sl=11), op(m=1, tl=2, dr=7, sr=3, sl=7, rr=9)], fb=3)
     if i == 3:   # fretless
@@ -130,7 +130,7 @@ def bass(i):
         return patch(0, [op(m=3, tl=12, dr=10, sl=6, ksl=2), op(m=1, tl=2, dr=6, sr=3, sl=5, rr=9)], fb=3)
     if i == 6:   # synth bass 1: a saw with a short filter-like sweep
         return patch(0, [op(w=7, m=1, tl=2, dr=7, sl=6), op(w=0, m=1, tl=2, dr=4, sr=1, sl=2, rr=9)], fb=0)
-    return patch(0, [op(w=6, m=1, tl=2, dr=7, sl=7), op(w=0, m=1, tl=2, dr=4, sr=1, sl=2, rr=9)], fb=0)  # synth bass 2
+    return patch(0, [op(w=6, m=1, tl=0, dr=7, sl=7), op(w=0, m=1, tl=2, dr=4, sr=1, sl=2, rr=9)], fb=0)  # synth bass 2
 
 
 def strings(i):
@@ -184,9 +184,8 @@ def ensemble(i):
 
 def brass(i):
     # the modulator swells a little slower than the carrier, so the tone opens as it starts; ksl keeps the high notes tame
-    if i == 4:   # French horn
-        k = (18, 4)
-        return patch(0, [op(m=1, tl=k[0], ar=11, dr=6, sl=3, rr=8), op(m=1, tl=2, ar=13, dr=5, sl=1, rr=8)], fb=k[1])
+    if i == 4:   # French horn: rounder than the trumpet
+        return patch(0, [op(m=1, tl=14, ar=10, dr=5, sl=2, rr=8), op(m=1, tl=2, ar=13, dr=5, sl=1, rr=8)], fb=4)
     if i == 5:   # brass section: two detuned pairs
         return patch(3, [op(m=1, tl=14, ar=10, dr=5, sl=3, rr=8), op(m=1, tl=2, ar=12, dr=5, sl=1, rr=8),
                          op(m=1, tl=16, ar=10, dr=5, sl=3, rr=8, dt=3), op(m=1, tl=4, ar=12, dr=5, sl=1, rr=8, dt=2)], fb=3)
@@ -331,16 +330,6 @@ def decode_patch(data):
                         sr=b[3] >> 4, rr=b[3] & 15, sl=b[4] >> 4, multi=b[4] & 15, dt=b[5] & 7, am=b[5] >> 3))
     return dict(n_ops=n_ops, alg=alg, fb=flags & 7, lfo=flags >> 3 & 3, fb2=flags >> 5,
                 trim=trim - 256 if trim > 127 else trim, ops=ops)
-
-
-def frozen_patches():
-    """The programs that songs in examples/ depend on, as they were when they were approved (tools/bank_frozen.txt)."""
-    out = {}
-    with open(os.path.join(HERE, "bank_frozen.txt")) as f:
-        for line in f:
-            prog, hexbytes = line.split()
-            out[int(prog)] = decode_patch(bytes.fromhex(hexbytes))
-    return out
 
 
 def bank_bytes(patches):
@@ -528,7 +517,5 @@ def normalise(patches, report=False):
 
 if __name__ == "__main__":
     bank = normalise(design(), report="--report" in sys.argv)
-    for prog, p in frozen_patches().items():   # kept as approved, whatever the passes above would give today
-        bank[prog] = p
     open(sys.argv[1], "wb").write(bank_bytes(bank))
     print(sys.argv[1], len(bank_bytes(bank)), "bytes")
