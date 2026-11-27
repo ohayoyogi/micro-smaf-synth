@@ -18,6 +18,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bank_spec  # noqa: E402
 import gen_default_bank as g  # noqa: E402
 
 R = g.RATE
@@ -134,53 +135,12 @@ def measure(m, p):
 
 
 def check(prog, d):
-    """The targets of the family of the program: a list of failed criteria."""
+    """The failed targets of a program: those of its entry in tools/bank_spec.py, and its level."""
     fam = FAMILY[prog // 8]
-    bad = []
+    bad = list(bank_spec.check_spec(prog, d))
     tgt = g.TARGET_RMS * 10 ** (g.LEVEL_OFFSET_DB.get(prog, 0) / 20)
     db = lambda a, b: 20 * np.log10((a + 1e-9) / (b + 1e-9))   # noqa: E731
 
-    if fam in ("piano", "guitar", "ethnic", "chromatic", "strings", "bass") and prog % 8 not in SUSTAINED.get(fam, ()):
-        if d["cen_late"] < 300:
-            bad.append("late centroid %.0f < 300" % d["cen_late"])
-        if d["fund_late"] > 0.9:
-            bad.append("late fundamental share %.0f%% > 90%%" % (100 * d["fund_late"]))
-        if d["cen_early"] < 1.5 * d["cen_late"] and d["cen_early"] < 900:
-            bad.append("no brighter attack (%.0f vs %.0f)" % (d["cen_early"], d["cen_late"]))
-    if fam == "organ":
-        if d["attack"] > 0.03:
-            bad.append("attack %.2f s > 0.03" % d["attack"])
-        if d["lev09"] < -8:   # an AM trough can fall on the measuring point
-            bad.append("sustain %.1f dB" % d["lev09"])
-        if not 450 <= d["cen_late"] <= 1300:
-            bad.append("centroid %.0f outside 450-1300" % d["cen_late"])
-    # a pitched sound has its fundamental among the strongest partials; bells, effects and percussion are exempt
-    if fam not in ("fx", "percussive", "effects") and prog not in (9, 14, 31, 55):   # bells, harmonics and a hit have no fundamental to speak of
-        limit = {"bass": -6.5, "pipe": -9, "brass": -10, "reed": -10}.get(fam, -12)
-        for note, key in ((60, "fund_rel"), (40, "fund_rel40")):
-            if d[key] < limit:
-                bad.append("fundamental %.0f dB under the strongest partial at note %d" % (-d[key], note))
-    if fam in ("strings", "ensemble") and prog not in (55,):
-        if d["harm"] < 0.9:
-            bad.append("harmonic share %.0f%% < 90%%" % (100 * d["harm"]))
-    if fam == "brass":
-        low = 400 if prog == 58 else 700   # the tuba sits an octave below the others
-        if not low <= d["cen_late"] <= 1600:
-            bad.append("sustain centroid %.0f outside %d-1600" % (d["cen_late"], low))
-    if fam == "reed" and not 450 <= d["cen_late"] <= 1500:
-        bad.append("centroid %.0f outside 450-1500" % d["cen_late"])
-    if fam == "pipe":
-        if d["top"] > 3:
-            bad.append("the strongest partial is number %d" % d["top"])
-        if d["hf"] > 0.01:
-            bad.append(">4 kHz share %.1f%%" % (100 * d["hf"]))
-    if fam == "lead" and d["harm"] < 0.9:
-        bad.append("harmonic share %.0f%% < 90%%" % (100 * d["harm"]))
-    if fam == "pad" and not 0.12 <= d["attack"] <= 0.7:
-        bad.append("attack %.2f s outside 0.12-0.7" % d["attack"])
-    # saws and squares are not band-limited, so only the families built from sines and half sines are held to this
-    if fam in ("piano", "organ", "guitar", "bass", "strings") and d["nonharm96"] > 0.25 and prog not in LOUD_NOISE:
-        bad.append("note 96 non-harmonic %.0f%%" % (100 * d["nonharm96"]))
     if fam not in ("percussive", "effects"):
         if d["lev09"] < -20:   # over before 0.3 s are: the loudest 50 ms
             short = g.SHORT_LEVEL * 10 ** (g.LEVEL_OFFSET_DB.get(prog, 0) / 20)
@@ -188,19 +148,10 @@ def check(prog, d):
                 bad.append("50 ms level %+.1f dB" % db(d["peak50"], short))
         elif abs(db(d["rms03"], tgt)) > 2.0:
             bad.append("0.3 s level %+.1f dB" % db(d["rms03"], tgt))
-    limit = 1.2 if fam in ("chromatic", "pad", "ensemble", "strings") else 0.9
-    if fam not in ("effects",) and d["off60"] > limit + 0.1 and prog not in LONG:
-        bad.append("release to -60 dB takes %.1f s" % d["off60"])
-    for note in (36, 84):
-        if fam not in ("percussive", "effects") and abs(db(d["rms%d" % note], d["rms03"])) > 4.5:
-            bad.append("note %d level %+.1f dB against note 60" % (note, db(d["rms%d" % note], d["rms03"])))
+        for note in (36, 84):
+            if abs(db(d["rms%d" % note], d["rms03"])) > 4.5:
+                bad.append("note %d level %+.1f dB against note 60" % (note, db(d["rms%d" % note], d["rms03"])))
     return bad
-
-
-# programs that are sustained by design inside a family that is mostly plucked, and so on
-SUSTAINED = {"strings": (0, 1, 2, 3, 4, 5, 7), "bass": (3, 6, 7), "ethnic": (5, 6, 7), "chromatic": ()}
-LOUD_NOISE = ()
-LONG = ()
 
 
 def band_distance(pa, pb):

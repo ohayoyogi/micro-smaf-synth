@@ -20,18 +20,12 @@ import sys
 
 import numpy as np
 
+from fm_patch import op, patch  # noqa: F401  (re-exported for the tools that import them from here)
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 TARGET_RMS = 2800.0
 RATE = 24000
-
-
-def op(w=0, m=1, tl=0, ar=15, dr=0, sr=0, rr=8, sl=0, ksl=0, ksr=0, am=0, dt=0):
-    return dict(wave=w, multi=m, tl=tl, ar=ar, dr=dr, sr=sr, rr=rr, sl=sl, ksl=ksl, ksr=ksr, am=am, dt=dt)
-
-
-def patch(alg, ops, fb=0, fb2=0, lfo=0):
-    return dict(n_ops=len(ops), alg=alg, fb=fb, fb2=fb2, lfo=lfo, trim=0, ops=ops)
 
 
 def pick(seq, i):
@@ -300,7 +294,8 @@ FAMILIES = [piano, chromatic, organ, guitar, bass, strings, ensemble, brass, ree
 
 
 def design():
-    return [FAMILIES[p // 8](p % 8) for p in range(128)]
+    import bank_voices   # patches written out operator by operator replace the recipe of their family
+    return [copy.deepcopy(bank_voices.VOICES[p]) if p in bank_voices.VOICES else FAMILIES[p // 8](p % 8) for p in range(128)]
 
 
 # ---- serialising ---------------------------------------------------------------------------------------
@@ -512,7 +507,9 @@ def normalise(patches, report=False):
     m = Meter(lib)
     for prog, p in enumerate(patches):
         p["trim"] = 0
-        brighten(m, p)
+        import bank_voices
+        if prog not in bank_voices.VOICES:   # the written-out voices are held to their own targets (tools/bank_spec.py)
+            brighten(m, p)
         if prog // 8 in RELEASE_LIMIT:
             tighten_release(m, p, RELEASE_LIMIT[prog // 8])
         short = m.decay09(p) < -20
@@ -520,12 +517,13 @@ def normalise(patches, report=False):
             r = m.level_short(p) if short else m.level(p)
             db = 20 * math.log10((SHORT_LEVEL if short else TARGET_RMS) * 10 ** (LEVEL_OFFSET_DB.get(prog, 0) / 20) / r)
             if db >= 0:   # too quiet: open the carriers one step at a time (0.75 dB each)
-                steps = max(1, round(db / 0.75))
                 carriers = CARRIERS[(p["n_ops"], p["alg"])]
-                for c in carriers:
-                    p["ops"][c]["tl"] = max(0, p["ops"][c]["tl"] - steps)
-                if all(p["ops"][c]["tl"] == 0 for c in carriers):
+                # all carriers move together, so that their balance stays as designed; the lowest stops at TL 0
+                steps = min(max(1, round(db / 0.75)), min(p["ops"][c]["tl"] for c in carriers))
+                if steps == 0:
                     break
+                for c in carriers:
+                    p["ops"][c]["tl"] -= steps
             else:
                 p["trim"] = max(-96, min(0, p["trim"] + round(4 * db)))
                 if abs(db) < 0.4:
