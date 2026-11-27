@@ -135,6 +135,17 @@ def measure(m, p):
     d["fund_rel40"] = fundamental_db(seg(y, 0.05, 0.6), f0_of(40) * 0.9994)
     d["lev50"] = float(20 * np.log10(env[5] / env[:60].max()))   # 50 ms after the start, against the loudest of the first 0.6 s
     d["parts"] = partials_db(seg(x, 0.5, 0.95), f60)
+    h = m.render(p, note=60, vel=100, gate=3200, secs=3.6)   # a long hold: drift and sub-audio content show up here
+    hold = seg(h, 0.5, 3.0)
+    sp_h = np.abs(np.fft.rfft(hold)) ** 2
+    fr_h = np.fft.rfftfreq(len(hold), 1 / R)
+    d["infra"] = float(np.sqrt(sp_h[(fr_h > 0.1) & (fr_h < 20)].sum() / (sp_h.sum() + 1e-9)))   # the share of the amplitude between 0.1 and 20 Hz
+    he = frames(hold, 50)
+    d["ripple"] = float(20 * np.log10(he.max() / he.min()))   # the level swing over the hold, dB
+    loud = np.abs(hold).max()
+    cs = [centroid(hold[i:i + R // 2]) for i in range(0, len(hold) - R // 2, R // 2)
+          if np.abs(hold[i:i + R // 2]).max() > 0.05 * loud]   # the windows where something still sounds
+    d["cen_swing"] = float(max(cs) / (min(cs) + 1e-9)) if cs else 1.0
     for note in (40, 52):   # the fundamental late in the note, where a decaying modulator can null it
         z = m.render(p, note=note, vel=100, gate=1000, secs=1.0)
         d["late_fund%d" % note] = fundamental_db(seg(z, 0.3, 0.9), f0_of(note) * 0.9994)
@@ -162,6 +173,15 @@ def check(prog, d):
     if onset and onset[0] >= 0.05:   # a swell, by the spec: it must not be at full level after 50 ms
         if d["lev50"] > -3:
             bad.append("the onset is too fast for a swell: %.1f dB at 50 ms" % d["lev50"])
+    if fam not in ("fx", "effects", "percussive"):
+        steady = bank_spec.SPEC[prog]["lev09_db"] is not None and bank_spec.SPEC[prog]["lev09_db"][0] >= -6   # held at a constant level
+        if steady and CURRENT[prog]["lfo"] == 0 and fam not in ("ensemble", "pad", "chromatic"):
+            if d["ripple"] > 6:
+                bad.append("the level swings %.0f dB while the note is held" % d["ripple"])
+            if d["cen_swing"] > 2.2:
+                bad.append("the centroid wanders by a factor %.1f while the note is held" % d["cen_swing"])
+            if d["infra"] > 0.15:
+                bad.append("%.0f %% of the amplitude lies between 0.1 and 20 Hz (a carrier detuned against its modulator?)" % (100 * d["infra"]))
     if prog in LFO_MIN and patch_lfo(prog) < LFO_MIN[prog]:
         bad.append("the modulation rate is too slow (LFO %d, needs %d)" % (patch_lfo(prog), LFO_MIN[prog]))
     if prog == 73 and not -20 <= d["parts"][1] <= -4:

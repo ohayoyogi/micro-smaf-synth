@@ -501,6 +501,19 @@ LEVEL_OFFSET_DB = {10: -5.0, 80: 3.0}
 SHORT_LEVEL = 3000.0   # the 50 ms level of a sound that is over before 0.3 s are
 
 
+# which operator modulates which, per (n_ops, alg): a detune given to a carrier alone, against its own modulator,
+# leaves a component at the difference frequency (a fraction of a hertz): DC, and a level and timbre that drift
+MODULATES = {(2, 0): {1: [0]}, (4, 2): {1: [0], 2: [1], 3: [2]}, (4, 3): {1: [0], 3: [2]}, (4, 1): {3: [0, 2], 2: [1]},
+             (4, 4): {3: [2], 2: [1]}, (4, 5): {2: [1]}}
+
+
+def pair_detune(p):
+    """Gives every modulator the detune of the operator it feeds, so that a pair is detuned as a whole."""
+    for car, mods in sorted(MODULATES.get((p["n_ops"], p["alg"]), {}).items(), reverse=True):
+        for mo in mods:
+            p["ops"][mo]["dt"] = p["ops"][car]["dt"]
+
+
 def normalise(patches, report=False):
     lib = "/tmp/libmss_default_bank.so"
     build_lib(lib)
@@ -508,7 +521,9 @@ def normalise(patches, report=False):
     for prog, p in enumerate(patches):
         p["trim"] = 0
         import bank_voices
-        if prog not in bank_voices.VOICES:   # the written-out voices are held to their own targets (tools/bank_spec.py)
+        if prog not in bank_voices.VOICES:   # the written-out voices carry their own detune and are held to their own targets
+            if prog // 8 not in (6, 11):   # ensembles and pads are chorus by design: their detune is meant to beat
+                pair_detune(p)
             brighten(m, p)
         if prog // 8 in RELEASE_LIMIT:
             tighten_release(m, p, RELEASE_LIMIT[prog // 8])

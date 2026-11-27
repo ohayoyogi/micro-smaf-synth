@@ -248,12 +248,6 @@ VOICES[35] = patch(0, [op(tl=30, ar=12, dr=5, sl=6),
                    op(ar=13, dr=5, sr=2, sl=5)],
                  fb=1)   # Fretless Bass
 
-VOICES[40] = patch(3, [op(tl=26, ar=8, rr=7),
-                   op(w=7, tl=2, ar=7, am=1, dt=1),
-                   op(tl=30, ar=8, rr=7),
-                   op(w=7, tl=6, ar=7, dt=5)],
-                 fb=3)   # Violin
-
 VOICES[44] = patch(3, [op(tl=28, ar=10, rr=8),
                    op(tl=0, ar=10, rr=8, am=3),
                    op(m=2, tl=24, ar=10, rr=8),
@@ -302,12 +296,6 @@ VOICES[73] = patch(3, [op(tl=36, ar=11),
                    op(m=2, tl=20, ar=9, dr=6, sl=3)],
                  fb=7, fb2=7)   # Flute
 
-VOICES[75] = patch(3, [op(tl=36, ar=11),
-                   op(tl=0, ar=8),
-                   op(tl=0, ar=12),
-                   op(m=2, tl=14, ar=10, dr=7, sl=5)],
-                 fb=7, fb2=7)   # Pan Flute
-
 VOICES[81] = patch(1, [op(w=7, tl=2, ar=14, rr=9),
                    op(w=7, m=2, tl=14, ar=14, rr=9)],
                  fb=0)   # Lead 2 (sawtooth)
@@ -332,12 +320,26 @@ VOICES[59] = patch(0, [op(m=3, tl=20, ar=8, dr=5, sl=1, rr=8),
                    op(tl=0, ar=9, dr=5, sl=1, rr=8)],
                  fb=1)   # Muted Trumpet
 
-VOICES[110] = patch(0, [op(tl=20, ar=10, rr=8),
-                   op(w=7, tl=0, ar=9, rr=8, dt=1, am=1)],
+VOICES[40] = patch(3, [op(tl=26, ar=8, rr=7),
+                   op(w=7, tl=2, ar=7, am=1),
+                   op(tl=30, ar=8, rr=7),
+                   op(w=7, tl=6, ar=7)],
+                 fb=3)   # Violin (no dt on a carrier alone: against its own modulator it leaves DC and a slow drift)
+
+VOICES[110] = patch(3, [op(tl=22, ar=10, rr=7),
+                   op(w=7, tl=2, ar=10),
+                   op(tl=26, ar=10, rr=7),
+                   op(w=7, tl=6, ar=10)],
                  fb=3)   # Fiddle
 
 VOICES[53] = patch(3, [op(tl=32, ar=6, rr=7, am=1),
                    op(tl=4, ar=6, rr=8, am=1),
                    op(m=2, tl=36, ar=6, rr=7),
-                   op(tl=8, ar=6, rr=8, dt=2)],
+                   op(tl=8, ar=6, rr=8)],
                  fb=0)   # Voice Oohs
+
+VOICES[75] = patch(3, [op(m=2, tl=32, ar=11),
+                   op(tl=0, ar=8),
+                   op(tl=0, ar=12),
+                   op(m=2, tl=14, ar=10, dr=7, sl=2)],
+                 fb=7, fb2=7)   # Pan Flute
