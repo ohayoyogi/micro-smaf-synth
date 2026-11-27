@@ -138,11 +138,11 @@ def strings(i):
         return patch(3, [op(m=1, tl=24, ar=9, rr=7), op(m=1, tl=6, ar=9, rr=7), op(m=1, tl=28, ar=9, rr=7, dt=3),
                          op(m=1, tl=8, ar=9, rr=7, dt=5)], fb=1)
     if i == 2:   # cello
-        return patch(3, [op(m=1, tl=26, ar=8, rr=7), op(m=1, tl=6, ar=8, rr=7), op(m=1, tl=30, ar=8, rr=7),
-                         op(m=2, tl=14, ar=8, rr=7)], fb=2)
+        return patch(3, [op(m=1, tl=26, ar=6, rr=7), op(m=1, tl=6, ar=6, rr=7), op(m=1, tl=30, ar=6, rr=7),
+                         op(m=2, tl=14, ar=6, rr=7)], fb=2)
     if i == 3:   # contrabass
-        return patch(3, [op(m=1, tl=26, ar=8, rr=7), op(m=1, tl=4, ar=8, rr=7), op(m=1, tl=32, ar=8, rr=7),
-                         op(m=1, tl=12, ar=8, rr=7)], fb=2)
+        return patch(3, [op(m=1, tl=26, ar=6, rr=7), op(m=1, tl=4, ar=6, rr=7), op(m=1, tl=32, ar=6, rr=7),
+                         op(m=1, tl=12, ar=6, rr=7)], fb=2)
     if i == 4:   # tremolo strings
         return patch(3, [op(m=1, tl=24, ar=10, rr=7, am=3), op(m=1, tl=6, ar=10, rr=7, am=3),
                          op(m=2, tl=32, ar=10, rr=7, am=3), op(m=1, tl=10, ar=10, rr=7, am=3, dt=2)], fb=1)
@@ -164,8 +164,8 @@ def ensemble(i):
         return patch(3, [op(m=1, tl=22, ar=8, rr=8), op(m=1, tl=10, ar=8, rr=8, dt=3),
                          op(m=2, tl=26, ar=8, rr=8, dt=5), op(m=1, tl=12, ar=8, rr=8, dt=6)], fb=1)
     if i == 2:   # synth strings 1
-        return patch(3, [op(w=7, m=1, tl=20, ar=8, rr=6), op(w=7, m=1, tl=8, ar=8, rr=6, dt=3),
-                         op(w=7, m=1, tl=20, ar=8, rr=6, dt=5), op(w=7, m=1, tl=8, ar=8, rr=6, dt=2)])
+        return patch(3, [op(w=7, m=1, tl=20, ar=6, rr=6), op(w=7, m=1, tl=8, ar=6, rr=6, dt=3),
+                         op(w=7, m=1, tl=20, ar=6, rr=6, dt=5), op(w=7, m=1, tl=8, ar=6, rr=6, dt=2)])
     if i == 3:   # synth strings 2
         return patch(3, [op(w=7, m=1, tl=26, ar=7, rr=6), op(w=0, m=1, tl=8, ar=7, rr=6, dt=3, am=1),
                          op(w=7, m=2, tl=30, ar=7, rr=6), op(w=0, m=1, tl=10, ar=7, rr=6, dt=5, am=1)])
@@ -236,7 +236,7 @@ def synth_lead(i):
 
 
 def synth_pad(i):
-    ar = [8, 6, 7, 7, 7, 6, 7, 6][i]
+    ar = [7, 6, 6, 7, 7, 6, 7, 6][i]
     if i == 5:   # metallic: an inharmonic pair in a bell-like pad
         return patch(3, [op(m=1, tl=14, ar=6, rr=8, am=1), op(m=1, tl=4, ar=6, rr=8), op(m=5, tl=22, ar=5, rr=8),
                          op(m=1, tl=6, ar=5, rr=8, dt=3)], fb=2)

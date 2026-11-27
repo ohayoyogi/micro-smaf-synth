@@ -709,3 +709,19 @@ def check_spec(prog, d):
 # gen_default_bank.encode, trim 0) that was measured inside every range above.  They prove that the ranges can be
 # reached; they are not tuned for loudness, key scaling across the range or musical taste, so treat them as a
 # starting point, not as the answer.  The other programs pass with the patch of that bank.
+
+
+# Revisions after the first review of the built bank: the lower bounds of the onset of the ensembles and choirs
+# (an onset of 40 ms is not a swell) and the harmonic structure of the tubular bell.
+def _revise(prog, **kw):
+    SPEC[prog].update(kw)
+
+
+_revise(48, attack_s=(0.06, 0.25))
+_revise(52, attack_s=(0.08, 0.4))
+_revise(53, attack_s=(0.08, 0.4))
+_revise(54, attack_s=(0.08, 0.4))
+_revise(14, harm_min=0.6)
+# The square lead is a round one on purpose: a sine with a faint square behind it ("poo" rather than "buzz").
+_revise(80, brief="A round square-type lead: an instant, soft, hollow tone, nearly a sine with a faint square behind it, steady while held.",
+        cen_early_hz=(280, 900), cen_late_hz=(280, 760))

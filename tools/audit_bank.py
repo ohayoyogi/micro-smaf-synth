@@ -81,6 +81,13 @@ def strongest_partial(x, f0):
     return 1 + int(np.argmax(e))
 
 
+def partials_db(x, f0, n=8):
+    """The level of the first n partials against the strongest of them, in dB."""
+    sp, f = spectrum(x)
+    e = np.array([sp[(f > k * f0 * 0.97) & (f < k * f0 * 1.03)].sum() + 1e-9 for k in range(1, n + 1)])
+    return [float(v) for v in 10 * np.log10(e / e.max())]
+
+
 def fundamental_db(x, f0):
     """The level of the fundamental against the strongest of the first ten partials, in dB (0: the fundamental is it)."""
     sp, f = spectrum(x)
@@ -126,6 +133,11 @@ def measure(m, p):
     d["top"] = strongest_partial(seg(x, 0.05, 0.6), f60)
     y = m.render(p, note=40, vel=100, gate=1000, secs=0.8)
     d["fund_rel40"] = fundamental_db(seg(y, 0.05, 0.6), f0_of(40) * 0.9994)
+    d["lev50"] = float(20 * np.log10(env[5] / env[:60].max()))   # 50 ms after the start, against the loudest of the first 0.6 s
+    d["parts"] = partials_db(seg(x, 0.5, 0.95), f60)
+    for note in (40, 52):   # the fundamental late in the note, where a decaying modulator can null it
+        z = m.render(p, note=note, vel=100, gate=1000, secs=1.0)
+        d["late_fund%d" % note] = fundamental_db(seg(z, 0.3, 0.9), f0_of(note) * 0.9994)
     for note in (36, 84):
         y = m.render(p, note=note, vel=100, gate=1000, secs=0.5)
         d["rms%d" % note] = float(np.sqrt((y[: int(0.3 * R)] ** 2).mean()))
@@ -141,6 +153,19 @@ def check(prog, d):
     tgt = g.TARGET_RMS * 10 ** (g.LEVEL_OFFSET_DB.get(prog, 0) / 20)
     db = lambda a, b: 20 * np.log10((a + 1e-9) / (b + 1e-9))   # noqa: E731
 
+    kind = bank_spec.SPEC[prog]["kind"]
+    if kind in ("plucked", "struck") and fam in ("piano", "guitar", "bass") and prog != 31:
+        for note in (40, 52):
+            if d["late_fund%d" % note] < (-18 if fam == "piano" else -14):
+                bad.append("the fundamental falls %.0f dB under the strongest partial late in note %d" % (-d["late_fund%d" % note], note))
+    onset = bank_spec.SPEC[prog]["attack_s"]
+    if onset and onset[0] >= 0.05:   # a swell, by the spec: it must not be at full level after 50 ms
+        if d["lev50"] > -3:
+            bad.append("the onset is too fast for a swell: %.1f dB at 50 ms" % d["lev50"])
+    if prog in LFO_MIN and patch_lfo(prog) < LFO_MIN[prog]:
+        bad.append("the modulation rate is too slow (LFO %d, needs %d)" % (patch_lfo(prog), LFO_MIN[prog]))
+    if prog == 73 and not -20 <= d["parts"][1] <= -4:
+        bad.append("a flute has a weak second partial (-20 to -4 dB), not %.0f dB" % d["parts"][1])
     if fam not in ("percussive", "effects"):
         if d["lev09"] < -20:   # over before 0.3 s are: the loudest 50 ms
             short = g.SHORT_LEVEL * 10 ** (g.LEVEL_OFFSET_DB.get(prog, 0) / 20)
@@ -152,6 +177,28 @@ def check(prog, d):
             if abs(db(d["rms%d" % note], d["rms03"])) > 4.5:
                 bad.append("note %d level %+.1f dB against note 60" % (note, db(d["rms%d" % note], d["rms03"])))
     return bad
+
+
+# programs whose tremolo or throb must be fast enough to be heard as one (the LFO has four rates)
+LFO_MIN = {44: 3, 125: 2}
+CURRENT = {}
+
+
+def patch_lfo(prog):
+    return CURRENT[prog]["lfo"]
+
+
+def continuity(m, p):
+    """The worst step between adjacent notes 45 to 96 in the centroid (octaves of the pitch) and in the level of
+    the fundamental against the strongest partial (dB): a jump is a timbre that changes at a key-scaling border."""
+    cen, h1 = [], []
+    for note in range(45, 97):   # below note 45 a 0.4 s window cannot resolve the partials of the fundamental
+        x = m.render(p, note=note, vel=100, gate=500, secs=0.6)
+        w = seg(x, 0.1, 0.5)
+        f0 = f0_of(note) * 0.9994
+        cen.append(np.log2(centroid(w) / f0))
+        h1.append(fundamental_db(w, f0))
+    return float(np.abs(np.diff(cen)).max()), float(np.abs(np.diff(h1)).max())
 
 
 def band_distance(pa, pb):
@@ -178,6 +225,7 @@ def main():
         changed = [p for p in range(128) if g.encode(old[p]) != g.encode(bank[p])]
         print("changed programs:", ",".join(map(str, changed)) or "none")
         return status
+    CURRENT.update(bank)
     g.build_lib("/tmp/libmss_default_bank.so")
     m = g.Meter("/tmp/libmss_default_bank.so")
     meas = {p: measure(m, bank[p]) for p in sel}
@@ -192,12 +240,35 @@ def main():
         if bad:
             fails += 1
             print("FAIL %3d (%s): %s" % (p, FAMILY[p // 8], "; ".join(bad)))
+    for p in sel:   # a timbre that jumps at a key-scaling border
+        if FAMILY[p // 8] in ("fx", "percussive", "effects", "chromatic") or p == 31:
+            continue
+        dc, dh = continuity(m, bank[p])
+        plucked = bank_spec.SPEC[p]["kind"] in ("plucked", "struck")   # their modulators decay at note-dependent rates
+        if dc > 0.45 or dh > (15 if plucked else 9):
+            print("FAIL %3d (%s): timbre jumps between adjacent notes (centroid %.2f oct, fundamental %.0f dB)" % (p, FAMILY[p // 8], dc, dh))
+            fails += 1
+    melodic = [p for p in sel if FAMILY[p // 8] not in ("fx", "percussive", "effects")]
+    for i, a in enumerate(melodic):   # the same voice under two names, in whatever family
+        for b in melodic[i + 1:]:
+            if a // 8 == b // 8:
+                continue
+            da, db_ = meas[a], meas[b]
+            if (np.abs(np.array(da["parts"]) - np.array(db_["parts"])).max() < 3 and abs(da["lev09"] - db_["lev09"]) < 3
+                    and abs(np.log2(da["cen_late"] / db_["cen_late"])) < 0.1 and abs(da["attack"] - db_["attack"]) < 0.03
+                    and abs(np.log2(da["cen_early"] / db_["cen_early"])) < 0.15
+                    and bank[a]["n_ops"] == bank[b]["n_ops"]):
+                print("ALIKE %d and %d (%s, %s)" % (a, b, FAMILY[a // 8], FAMILY[b // 8]))
+                fails += 1
     for fam in range(16):   # programs of a family that sound alike
         ps = [p for p in range(fam * 8, fam * 8 + 8) if p in meas]
         for i, a in enumerate(ps):
             for b in ps[i + 1:]:
-                if fam == 9 and g.encode(bank[a]) != g.encode(bank[b]):   # near-sines: the band profile cannot tell them apart
-                    continue
+                if fam == 9 and g.encode(bank[a]) != g.encode(bank[b]):   # near-sines: told apart by their partials and envelopes below
+                    pa, pb = meas[a], meas[b]
+                    if np.abs(np.array(pa["parts"]) - np.array(pb["parts"])).max() > 3 or abs(pa["attack"] - pb["attack"]) > 0.03 \
+                            or abs(pa["cen_early"] / pb["cen_early"] - 1) > 0.15:
+                        continue
                 if g.encode(bank[a]) == g.encode(bank[b]) or band_distance(meas[a]["profile"], meas[b]["profile"]) < 1.5 \
                         and bank[a]["n_ops"] == bank[b]["n_ops"]:
                     print("ALIKE %d and %d (%s)%s" % (a, b, FAMILY[fam], " identical" if g.encode(bank[a]) == g.encode(bank[b]) else ""))
