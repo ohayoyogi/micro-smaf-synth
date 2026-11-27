@@ -62,9 +62,10 @@ ARP = arp()
 KICK, SNARE, HAT, OHAT, CRASH, TOM = 36, 38, 42, 46, 49, 45
 
 LEAD, COUNTER, HARM, BASS, DRUM = 0, 1, 2, 3, 9
-PROGRAMS = {LEAD: 80, COUNTER: 73, HARM: 10, BASS: 38}
+PROGRAMS = {LEAD: 79, COUNTER: 73, HARM: 10, BASS: 38}   # the lead starts as an ocarina and turns into the square lead with the first pass over the ground
+LEAD_AFTER_INTRO = 80
 PAN = {LEAD: 64, COUNTER: 36, HARM: 92, BASS: 64}
-VOLUME = {LEAD: 100, COUNTER: 90, HARM: 84, BASS: 100}
+VOLUME = {LEAD: 100, COUNTER: 90, HARM: 66, BASS: 100}
 
 
 class Song:
@@ -114,7 +115,7 @@ def pass_notes(song, base, cycle, shift):
         counter_fig(HALF, QUARTER * 2, 0)
 
     for i, k in enumerate(ARP):
-        song.note(base + i * EIGHTH, HARM, k + shift, 72, EIGHTH)
+        song.note(base + i * EIGHTH, HARM, k + shift, 60, EIGHTH)
     for i, (root, _) in enumerate(GROUND):
         at = base + i * QUARTER * 2
         song.note(at, BASS, root + shift, 100, QUARTER)
@@ -148,6 +149,8 @@ def main():
         song.raw(0, bytes([0xB0 | ch, 10, PAN[ch]]), 0)
     cycle_ticks = 16 * QUARTER
     for c in range(5):
+        if c == 1:
+            song.raw(c * cycle_ticks, bytes([0xC0 | LEAD, LEAD_AFTER_INTRO]), 0)
         pass_notes(song, c * cycle_ticks, c, 2 if c == 4 else 0)
     end = 5 * cycle_ticks
     song.note(end, LEAD, 76 + 12 - 12, 100, QUARTER * 4)

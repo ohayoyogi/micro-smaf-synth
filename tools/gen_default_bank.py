@@ -215,9 +215,11 @@ def reed(i):
 
 def pipe(i):
     # a nearly pure carrier with a little noise from feedback, and a breath at the start
-    return patch(0, [op(m=[1, 1, 1, 1, 2, 1, 1, 2][i], tl=[12, 25, 14, 18, 12, 26, 40, 26][i], ar=11, dr=8, sl=3, rr=8),
+    if i == 7:   # ocarina: a soft "poo": a sine that rises over 90 ms, with a faint second partial
+        return patch(0, [op(m=1, tl=32, ar=6, dr=6, sl=3, rr=8), op(m=1, tl=0, ar=7, dr=0, rr=8)], fb=0)
+    return patch(0, [op(m=[1, 1, 1, 1, 1, 1, 1, 2][i], tl=[12, 25, 14, 18, 22, 26, 40, 26][i], ar=11, dr=8, sl=3, rr=8),
                      op(m=1, tl=2, ar=[11, 10, 11, 12, 13, 9, 11, 10][i], dr=0, rr=8, am=1 if i in (3, 5) else 0)],
-                 fb=[1, 0, 2, 1, 0, 3, 0, 0][i])
+                 fb=[1, 0, 2, 1, 2, 3, 0, 0][i])
 
 
 def synth_lead(i):

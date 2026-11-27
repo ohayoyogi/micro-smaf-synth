@@ -73,6 +73,13 @@ def frames(x, ms=10):
     return np.array([np.sqrt((x[i:i + n] ** 2).mean()) for i in range(0, len(x) - n, n)]) + 1e-9
 
 
+def strongest_partial(x, f0):
+    """The number (1 to 10) of the strongest partial."""
+    sp, f = spectrum(x)
+    e = [sp[(f > k * f0 * 0.97) & (f < k * f0 * 1.03)].sum() for k in range(1, 11) if k * f0 < R / 2 * 0.95]
+    return 1 + int(np.argmax(e))
+
+
 def fundamental_db(x, f0):
     """The level of the fundamental against the strongest of the first ten partials, in dB (0: the fundamental is it)."""
     sp, f = spectrum(x)
@@ -115,6 +122,7 @@ def measure(m, p):
     below = np.nonzero(e2[k:] < pk2 * 1e-3)[0]
     d["off60"] = float(below[0] * 0.01) if len(below) else 9.9
     d["fund_rel"] = fundamental_db(seg(x, 0.05, 0.6), f60)
+    d["top"] = strongest_partial(seg(x, 0.05, 0.6), f60)
     y = m.render(p, note=40, vel=100, gate=1000, secs=0.8)
     d["fund_rel40"] = fundamental_db(seg(y, 0.05, 0.6), f0_of(40) * 0.9994)
     for note in (36, 84):
@@ -162,6 +170,8 @@ def check(prog, d):
     if fam == "reed" and not 450 <= d["cen_late"] <= 1500:
         bad.append("centroid %.0f outside 450-1500" % d["cen_late"])
     if fam == "pipe":
+        if d["top"] > 3:
+            bad.append("the strongest partial is number %d" % d["top"])
         if d["hf"] > 0.01:
             bad.append(">4 kHz share %.1f%%" % (100 * d["hf"]))
     if fam == "lead" and d["harm"] < 0.9:
