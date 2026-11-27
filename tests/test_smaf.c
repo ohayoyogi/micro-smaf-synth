@@ -300,6 +300,21 @@ static void test_same_key_overlap(void)
 }
 
 
+/* A bare sine in every program, so that sign changes count the pitch and nothing else. */
+static void sine_programs(mss_synth *s)
+{
+    mss_patch p;
+
+    memset(&p, 0, sizeof p);
+    p.n_ops = 2;
+    p.alg = 1;
+    p.op[0] = (mss_op){.multi = 1, .ar = 15, .rr = 8};
+    p.op[1] = (mss_op){.multi = 1, .ar = 15, .rr = 8, .wave = 23};   /* wave 23 is silent */
+    for (int i = 0; i < MSS_PATCH_PROGRAMS; ++i) {
+        CHECK(mss_set_patch(s, 0, i, &p, sizeof p) == MSS_OK);
+    }
+}
+
 static void test_handy_basic(void)
 {
     buf b;
@@ -317,12 +332,13 @@ static void test_handy_basic(void)
     chunk_end(&b, q);
     track_end(&b, t);
     file_end(&b);
+    sine_programs(s);
     CHECK(mss_load_smaf(s, b.d, b.n) == MSS_OK);
     CHECK(mss_duration_ms(s) == 500);
     mss_start(s, 1);
     CHECK(render_ms(s, 400, &c0) > 1000);
-    /* ~880 sign changes per second for a bare sine; the piano adds overtones, so accept a wide band */
-    CHECK(c0 > 200 && c0 < 1200);
+    /* ~880 sign changes per second for a bare sine */
+    CHECK(c0 > 200 && c0 < 600);
 
     /* Octave shift +1 doubles the frequency. */
     file_begin(&b);
@@ -336,6 +352,7 @@ static void test_handy_basic(void)
     track_end(&b, t);
     file_end(&b);
     s = make();
+    sine_programs(s);
     CHECK(mss_load_smaf(s, b.d, b.n) == MSS_OK);
     mss_start(s, 1);
     render_ms(s, 400, &c1);
