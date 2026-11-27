@@ -1,0 +1,20 @@
+; SPDX-License-Identifier: MIT
+; I2S transmitter, 16 bits per channel (32 BCLK per frame). Side-set pins: BCLK, then LRCLK
+; (LRCLK = BCLK pin + 1). The data pin is the OUT pin. One PIO cycle is half a BCLK period,
+; so the state machine clock is 64 x the sample rate.
+.program audio_i2s
+.side_set 2
+
+;                       /--- LRCLK
+;                       |/-- BCLK
+bitloop1:
+    out pins, 1        side 0b10
+    jmp x-- bitloop1   side 0b11
+    out pins, 1        side 0b00
+    set x, 14          side 0b01
+bitloop0:
+    out pins, 1        side 0b00
+    jmp x-- bitloop0   side 0b01
+    out pins, 1        side 0b10
+public entry_point:
+    set x, 14          side 0b11
