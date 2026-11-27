@@ -40,51 +40,59 @@ def pick(seq, i):
 # ---- the families: each returns the patch of its i-th program (0..7) -----------------------------------
 
 def piano(i):
-    # two pairs: a modulator that fades quickly drives a carrier; the second pair adds a soft body
+    # two pairs: a modulator that fades slowly drives a carrier; the second pair adds a soft body
+    # (the modulators carry ksl so that the high notes do not turn harsh)
     if i == 0:   # acoustic grand
-        return patch(3, [op(m=1, tl=26, dr=8, sl=11), op(m=1, tl=4, dr=6, sr=3, sl=9, rr=8),
-                         op(m=2, tl=34, dr=9, sl=11), op(m=1, tl=8, dr=5, sr=3, sl=8, rr=8)])
+        return patch(3, [op(m=1, tl=16, dr=6, sl=6, ksl=1), op(m=1, tl=4, dr=6, sr=3, sl=9, rr=8),
+                         op(m=2, tl=24, dr=8, sl=8, ksl=1), op(m=1, tl=8, dr=5, sr=3, sl=8, rr=8)])
     if i == 1:   # bright acoustic
-        return patch(3, [op(m=1, tl=20, dr=8, sl=12), op(m=1, tl=4, dr=6, sr=3, sl=9),
-                         op(m=3, tl=30, dr=9, sl=12), op(m=1, tl=10, dr=5, sr=3, sl=8)])
+        return patch(3, [op(m=1, tl=12, dr=6, sl=6, ksl=1), op(m=1, tl=4, dr=6, sr=3, sl=9),
+                         op(m=3, tl=22, dr=8, sl=7, ksl=1), op(m=1, tl=10, dr=5, sr=3, sl=8)])
     if i == 2:   # electric grand
-        return patch(3, [op(m=1, tl=22, dr=7, sl=12), op(m=1, tl=4, dr=5, sr=3, sl=8),
-                         op(m=4, tl=36, dr=8, sl=13), op(m=1, tl=12, dr=5, sr=3, sl=8)])
+        return patch(3, [op(m=1, tl=16, dr=6, sl=7, ksl=1), op(m=1, tl=4, dr=5, sr=3, sl=8),
+                         op(m=4, tl=28, dr=8, sl=8, ksl=1), op(m=1, tl=12, dr=5, sr=3, sl=8)])
     if i == 3:   # honky-tonk: the second pair is detuned
-        return patch(3, [op(m=1, tl=26, dr=8, sl=11), op(m=1, tl=4, dr=6, sr=3, sl=9),
-                         op(m=1, tl=26, dr=8, sl=11, dt=3), op(m=1, tl=4, dr=6, sr=3, sl=9, dt=2)])
+        return patch(3, [op(m=1, tl=18, dr=6, sl=6), op(m=1, tl=4, dr=6, sr=3, sl=9),
+                         op(m=1, tl=16, dr=7, sl=7, dt=3), op(m=1, tl=4, dr=6, sr=3, sl=9, dt=2)])
     if i == 4:   # electric piano 1: a bell-like tine
         return patch(3, [op(m=1, tl=12, dr=7, sl=12), op(m=1, tl=2, dr=5, sr=4, sl=9, rr=8),
                          op(m=14, tl=20, ar=15, dr=12, sl=15), op(m=1, tl=8, dr=7, sr=4, sl=9)])
     if i == 5:   # electric piano 2
-        return patch(3, [op(m=1, tl=28, dr=6, sl=9), op(m=1, tl=4, dr=5, sr=3, sl=8),
-                         op(m=7, tl=36, dr=9, sl=15), op(m=1, tl=10, dr=6, sr=4, sl=9)])
+        return patch(3, [op(m=1, tl=22, dr=6, sl=8), op(m=1, tl=4, dr=5, sr=3, sl=8),
+                         op(m=7, tl=30, dr=9, sl=12), op(m=1, tl=10, dr=6, sr=4, sl=9)])
     if i == 6:   # harpsichord: bright and short
-        return patch(0, [op(m=1, tl=14, dr=11, sl=14), op(m=1, tl=2, dr=9, sr=6, sl=10, rr=9)], fb=2)
-    return patch(0, [op(w=1, m=1, tl=16, dr=8, sl=12), op(m=1, tl=2, dr=7, sr=5, sl=8, rr=9)], fb=1)  # clavinet
+        return patch(0, [op(m=3, tl=8, dr=12, sl=13), op(m=1, tl=2, dr=9, sr=6, sl=10, rr=9)], fb=3)
+    return patch(0, [op(w=1, m=2, tl=12, dr=6, sl=4, ksl=2), op(m=1, tl=2, dr=7, sr=5, sl=8, rr=9)], fb=1)  # clavinet
 
 
 def chromatic(i):
     # a bell: the modulator is a high integer multiple, the carrier rings
-    mods = [5, 4, 3, 7, 3, 9, 11, 5]
+    mods = [5, 4, 3, 7, 3, 4, 7, 5]
     car_dr = [8, 7, 6, 4, 8, 6, 5, 7]
-    return patch(0, [op(m=pick(mods, i), tl=6 + i, dr=9, sl=14), op(m=2 if i == 2 else 1, tl=2, dr=car_dr[i], sr=3, sl=10, rr=7)],
+    return patch(0, [op(m=pick(mods, i), tl=6 + i if i != 6 else 8, dr=9 if i != 6 else 6, sl=14 if i != 6 else 10), op(m=2 if i == 2 else 1, tl=2, dr=car_dr[i], sr=3, sl=10, rr=7)],
                  fb=0)
 
 
 def organ(i):
-    if i < 5:    # drawbar organs: carriers at 1, 2, 3, 4 times the pitch
-        t = [(0, 8, 14, 6), (4, 6, 12, 10), (0, 10, 6, 14), (6, 6, 10, 10), (2, 8, 12, 8)][i]
+    if i < 4:    # drawbar organs (drawbar, percussive, rock, church): carriers at 1, 2, 3, 4 times the pitch;
+        # the church organ adds a sub-octave and a slower start
+        if i == 3:
+            return patch(0, [op(w=0, m=0, tl=12, ar=10, rr=8), op(w=0, m=1, tl=0, ar=10, rr=8),
+                             op(w=0, m=2, tl=4, ar=10, rr=8), op(w=0, m=4, tl=6, ar=10, rr=8)], fb=0)
+        t = [(0, 8, 14, 6), (4, 6, 12, 10), (0, 10, 6, 14)][i]
+        # the percussive organ has a third harmonic that falls away at once
         return patch(0, [op(w=0, m=1, tl=t[0], ar=13, rr=9), op(w=0, m=2, tl=t[1], ar=13, rr=9),
-                         op(w=0, m=3, tl=t[2], ar=13, rr=9), op(w=0, m=4, tl=t[3], ar=13, rr=9)], fb=0)
-    if i == 5:   # reed organ
+                         op(w=0, m=3, tl=t[2], ar=13, dr=9 if i == 1 else 0, sl=15 if i == 1 else 0, rr=9),
+                         op(w=0, m=4, tl=t[3], ar=13, rr=9)], fb=0)
+    if i == 4:   # reed organ
         return patch(0, [op(w=6, m=1, tl=14, ar=11, rr=8), op(w=0, m=2, tl=8, ar=11, rr=8),
                          op(w=0, m=3, tl=16, ar=11, rr=8), op(w=0, m=1, tl=4, ar=11, rr=8, dt=2)], fb=2)
-    if i == 6:   # accordion
+    if i in (5, 7):   # accordion, and the tango accordion with a wider beat
         return patch(0, [op(w=6, m=1, tl=12, ar=10, rr=7), op(w=0, m=2, tl=10, ar=10, rr=7),
-                         op(w=6, m=1, tl=14, ar=10, rr=7, dt=5), op(w=0, m=1, tl=4, ar=10, rr=7, dt=2, am=1)], fb=1)
-    return patch(0, [op(w=6, m=1, tl=10, ar=12, rr=8), op(w=0, m=3, tl=14, ar=12, rr=8),
-                     op(w=0, m=5, tl=18, ar=12, rr=8), op(w=0, m=1, tl=2, ar=12, rr=8)], fb=1)   # harmonica
+                         op(w=6, m=1, tl=14, ar=10, rr=7, dt=5 if i == 5 else 7), op(w=0, m=1, tl=4, ar=10, rr=7, dt=2, am=1)],
+                     fb=1 if i == 5 else 2)
+    return patch(0, [op(w=6, m=1, tl=10, ar=12, rr=8), op(w=0, m=3, tl=10, ar=12, rr=8),
+                     op(w=0, m=5, tl=12, ar=12, rr=8), op(w=0, m=1, tl=2, ar=12, rr=8)], fb=1)   # harmonica
 
 
 def guitar(i):
@@ -99,17 +107,17 @@ def guitar(i):
     if i == 3:   # clean electric
         return patch(2, [op(m=1, tl=28, dr=8, sl=12), op(m=1, tl=26, dr=8, sl=12), op(m=1, tl=14, dr=8, sl=10), op(m=1, tl=2, dr=5, sr=3, sl=8, rr=8)], fb=1)
     if i == 4:   # muted: short
-        return patch(0, [op(m=1, tl=20, dr=10, sl=15), op(m=1, tl=2, dr=11, sr=9, sl=12, rr=10)], fb=2)
+        return patch(0, [op(m=1, tl=12, dr=10, sl=12), op(m=1, tl=0, dr=9, sr=8, sl=10, rr=10)], fb=3)
     if i == 5:   # overdriven: a square carrier with feedback
         return patch(0, [op(w=6, m=1, tl=14, dr=5, sl=9), op(w=6, m=1, tl=2, dr=4, sr=2, sl=7, rr=8)], fb=4)
     if i == 6:   # distortion
         return patch(0, [op(w=6, m=1, tl=8, dr=4, sl=8), op(w=6, m=1, tl=0, dr=3, sr=1, sl=6, rr=8)], fb=6)
-    return patch(0, [op(m=1, tl=24, dr=8, sl=14), op(m=3, tl=6, dr=9, sr=7, sl=15, rr=9)], fb=0)  # harmonics
+    return patch(0, [op(m=4, tl=12, dr=11, sl=15), op(m=2, tl=2, dr=8, sr=6, sl=11, rr=9)], fb=0)  # harmonics
 
 
 def bass(i):
     if i == 0:   # acoustic
-        return patch(0, [op(m=1, tl=26, dr=8, sl=11), op(m=1, tl=2, dr=7, sr=3, sl=7, rr=8)], fb=1)
+        return patch(0, [op(m=1, tl=12, dr=8, sl=5), op(m=1, tl=2, dr=7, sr=3, sl=7, rr=8)], fb=2)
     if i == 1:   # fingered
         return patch(0, [op(m=1, tl=22, dr=8, sl=10), op(m=1, tl=2, dr=6, sr=2, sl=6, rr=8)], fb=2)
     if i == 2:   # picked
@@ -117,9 +125,9 @@ def bass(i):
     if i == 3:   # fretless
         return patch(0, [op(m=1, tl=24, ar=12, dr=6, sl=9), op(m=1, tl=2, ar=13, dr=5, sr=2, sl=5, rr=8)], fb=1)
     if i == 4:   # slap 1
-        return patch(0, [op(m=2, tl=14, dr=10, sl=13), op(m=1, tl=2, dr=7, sr=3, sl=6, rr=9)], fb=3)
+        return patch(0, [op(m=2, tl=12, dr=10, sl=6, ksl=2), op(m=1, tl=2, dr=6, sr=3, sl=5, rr=9)], fb=3)
     if i == 5:   # slap 2
-        return patch(0, [op(m=3, tl=12, dr=10, sl=14), op(m=1, tl=2, dr=7, sr=3, sl=6, rr=9)], fb=4)
+        return patch(0, [op(m=3, tl=12, dr=10, sl=6, ksl=2), op(m=1, tl=2, dr=6, sr=3, sl=5, rr=9)], fb=3)
     if i == 6:   # synth bass 1: a saw with a short filter-like sweep
         return patch(0, [op(w=7, m=1, tl=2, dr=7, sl=6), op(w=0, m=1, tl=2, dr=4, sr=1, sl=2, rr=9)], fb=0)
     return patch(0, [op(w=6, m=1, tl=2, dr=7, sl=7), op(w=0, m=1, tl=2, dr=4, sr=1, sl=2, rr=9)], fb=0)  # synth bass 2
@@ -154,14 +162,20 @@ def strings(i):
 def ensemble(i):
     base = lambda t, a, **k: patch(3, [op(m=1, tl=22, ar=a, rr=7), op(m=1, tl=t, ar=a, rr=7, dt=3),
                                         op(m=1, tl=22, ar=a, rr=7, dt=5), op(m=1, tl=t, ar=a, rr=7, dt=2)], fb=1)
-    if i in (0, 1):  # string ensembles
-        return base(6 + 2 * i, 9 - i)
+    if i == 0:  # string ensemble 1
+        return base(6, 9)
+    if i == 1:  # string ensemble 2: slower, with a second pair an octave up
+        return patch(3, [op(m=1, tl=22, ar=8, rr=8), op(m=1, tl=10, ar=8, rr=8, dt=3),
+                         op(m=2, tl=26, ar=8, rr=8, dt=5), op(m=1, tl=12, ar=8, rr=8, dt=6)], fb=1)
     if i == 2:   # synth strings 1
         return patch(3, [op(w=7, m=1, tl=20, ar=8, rr=6), op(w=7, m=1, tl=8, ar=8, rr=6, dt=3),
                          op(w=7, m=1, tl=20, ar=8, rr=6, dt=5), op(w=7, m=1, tl=8, ar=8, rr=6, dt=2)])
     if i == 3:   # synth strings 2
         return patch(3, [op(w=7, m=1, tl=26, ar=7, rr=6), op(w=0, m=1, tl=8, ar=7, rr=6, dt=3, am=1),
                          op(w=7, m=2, tl=30, ar=7, rr=6), op(w=0, m=1, tl=10, ar=7, rr=6, dt=5, am=1)])
+    if i == 7:   # orchestra hit: a loud stab that falls to a short sustain, with an octave and a detuned pair
+        return patch(3, [op(m=1, tl=10, ar=15, dr=8, sl=7, rr=7), op(m=1, tl=2, ar=15, dr=6, sl=5, rr=7),
+                         op(m=2, tl=14, ar=15, dr=9, sl=8, rr=7, dt=2), op(m=1, tl=6, ar=15, dr=6, sl=6, rr=7, dt=3)], fb=5)
     # choirs and voices: sine carriers with a low-index modulator, a slow swell
     t = [(30, 6), (26, 8), (34, 6), (22, 10)][i - 4]
     return patch(3, [op(m=2, tl=t[0], ar=8, rr=7, am=1), op(m=1, tl=t[1], ar=8, rr=7, am=1),
@@ -169,23 +183,41 @@ def ensemble(i):
 
 
 def brass(i):
-    k = [(20, 3), (18, 3), (22, 2), (24, 2), (18, 4), (20, 3), (16, 4), (18, 4)][i]
-    # the modulator swells a little slower than the carrier, so the tone opens as it starts
-    return patch(0, [op(m=1, tl=k[0], ar=11, dr=6, sl=3, rr=8), op(m=1, tl=2, ar=13, dr=5, sl=1, rr=8)], fb=k[1])
+    # the modulator swells a little slower than the carrier, so the tone opens as it starts; ksl keeps the high notes tame
+    if i == 4:   # French horn
+        k = (18, 4)
+        return patch(0, [op(m=1, tl=k[0], ar=11, dr=6, sl=3, rr=8), op(m=1, tl=2, ar=13, dr=5, sl=1, rr=8)], fb=k[1])
+    if i == 5:   # brass section: two detuned pairs
+        return patch(3, [op(m=1, tl=14, ar=10, dr=5, sl=3, rr=8), op(m=1, tl=2, ar=12, dr=5, sl=1, rr=8),
+                         op(m=1, tl=16, ar=10, dr=5, sl=3, rr=8, dt=3), op(m=1, tl=4, ar=12, dr=5, sl=1, rr=8, dt=2)], fb=3)
+    if i == 6:   # synth brass 1: a saw carrier
+        return patch(0, [op(m=1, tl=20, ar=9, dr=4, sl=2, rr=8), op(w=7, m=1, tl=4, ar=11, dr=5, sl=1, rr=8)], fb=2)
+    if i == 7:   # synth brass 2: a saw and a square a hair apart, a slower start
+        return patch(1, [op(w=7, m=1, tl=4, ar=10, rr=8), op(w=7, m=2, tl=14, ar=10, rr=8, dt=1)], fb=0)
+    k = [(10, 4), (14, 3), (16, 2), (20, 1)][i]   # trumpet, trombone, tuba, muted trumpet
+    return patch(0, [op(m=3 if i == 3 else 1, tl=k[0], ar=10, dr=5, sl=3, rr=8), op(m=1, tl=2, ar=13, dr=5, sl=1, rr=8)],
+                 fb=k[1])
 
 
 def reed(i):
-    # an odd-harmonic carrier (a square) with a soft modulator
-    ws = [6, 6, 0, 6, 0, 6, 6, 0]
-    return patch(0, [op(m=[1, 1, 1, 1, 2, 1, 1, 1][i], tl=[22, 20, 26, 24, 22, 20, 18, 24][i], ar=11, dr=6, sl=2, rr=8),
-                     op(w=ws[i], m=1, tl=2, ar=12, dr=5, sl=1, rr=8)], fb=[2, 3, 2, 1, 3, 2, 3, 1][i])
+    # saxophones: a sine carrier with a feedback modulator; the others an odd-harmonic carrier (a square) with a soft modulator
+    if i < 4:   # soprano, alto, tenor and baritone saxophone: darker as they go down
+        return patch(0, [op(m=1, tl=[14, 16, 18, 20][i], ar=11, dr=5, sl=2, rr=8), op(m=1, tl=2, ar=12, dr=5, sl=1, rr=8)],
+                     fb=[3, 3, 2, 2][i])
+    if i == 4:   # oboe
+        return patch(0, [op(m=2, tl=22, ar=11, dr=6, sl=2, rr=8), op(w=0, m=1, tl=2, ar=12, dr=5, sl=1, rr=8)], fb=3)
+    if i == 5:   # English horn: the same, rounder
+        return patch(0, [op(m=1, tl=24, ar=10, dr=6, sl=2, rr=8), op(w=6, m=1, tl=4, ar=11, dr=5, sl=1, rr=8)], fb=1)
+    if i == 6:   # bassoon
+        return patch(0, [op(m=2, tl=20, ar=10, dr=6, sl=2, rr=8), op(w=0, m=1, tl=2, ar=11, dr=5, sl=1, rr=8)], fb=2)
+    return patch(0, [op(m=2, tl=26, ar=11, dr=6, sl=2, rr=8), op(w=6, m=1, tl=2, ar=12, dr=5, sl=1, rr=8)], fb=1)   # clarinet
 
 
 def pipe(i):
     # a nearly pure carrier with a little noise from feedback, and a breath at the start
-    return patch(0, [op(m=[1, 1, 1, 1, 2, 1, 1, 1][i] if i != 1 else 2, tl=[16, 14, 14, 18, 12, 16, 14, 20][i], ar=11, dr=8, sl=3, rr=8),
+    return patch(0, [op(m=[1, 1, 1, 1, 2, 1, 1, 2][i] if i != 1 else 2, tl=[12, 14, 14, 18, 12, 24, 34, 26][i], ar=11, dr=8, sl=3, rr=8),
                      op(m=1, tl=2, ar=[11, 10, 11, 12, 13, 9, 11, 10][i], dr=0, rr=8, am=1 if i in (3, 5) else 0)],
-                 fb=[1, 1, 2, 1, 0, 2, 1, 0][i])
+                 fb=[1, 1, 2, 1, 0, 3, 2, 0][i])
 
 
 def synth_lead(i):
@@ -207,7 +239,10 @@ def synth_lead(i):
 
 
 def synth_pad(i):
-    ar = [8, 6, 7, 7, 6, 5, 8, 6][i]
+    ar = [8, 6, 7, 7, 7, 6, 7, 6][i]
+    if i == 5:   # metallic: an inharmonic pair in a bell-like pad
+        return patch(3, [op(m=1, tl=14, ar=6, rr=8, am=1), op(m=1, tl=4, ar=6, rr=8), op(m=5, tl=22, ar=5, rr=8),
+                         op(m=1, tl=6, ar=5, rr=8, dt=3)], fb=2)
     return patch(3, [op(w=[0, 7, 0, 0, 7, 0, 0, 0][i], m=1, tl=[20, 18, 24, 26, 22, 30, 18, 24][i], ar=ar, rr=6, am=1),
                      op(w=[0, 0, 0, 0, 0, 0, 0, 0][i], m=1, tl=8, ar=ar, rr=6, am=1),
                      op(w=0, m=[1, 2, 1, 3, 2, 1, 3, 2][i], tl=[24, 22, 20, 30, 26, 34, 24, 20][i], ar=ar - 1, rr=6, dt=3),
@@ -215,7 +250,7 @@ def synth_pad(i):
 
 
 def synth_fx(i):
-    mod = [3, 5, 7, 11, 5, 3, 7, 5]
+    mod = [3, 5, 7, 11, 9, 3, 7, 5]
     return patch(0, [op(m=mod[i], tl=[24, 22, 20, 26, 22, 28, 18, 20][i], ar=[10, 7, 11, 8, 9, 7, 10, 9][i], dr=[4, 3, 5, 3, 3, 2, 4, 3][i],
                         sl=[8, 6, 9, 5, 6, 4, 9, 6][i], rr=6),
                      op(m=1, tl=2, ar=[10, 7, 11, 8, 9, 7, 10, 9][i], dr=[3, 2, 4, 3, 2, 2, 3, 2][i], sl=[6, 4, 7, 4, 4, 3, 6, 4][i], rr=6,
@@ -254,7 +289,7 @@ def effects(i):
         return patch(0, [op(w=6, m=1, tl=16, ar=8, rr=7, am=4), op(w=6, m=1, tl=2, ar=8, rr=7, am=4)], fb=6)
     if i == 6:   # applause
         return patch(0, [op(w=6, m=11, tl=10, dr=3, sl=6, rr=6), op(w=6, m=5, tl=2, dr=3, sr=3, sl=6, rr=6)], fb=7)
-    return patch(0, [op(w=6, m=5, tl=0, dr=9, sl=15, rr=8), op(w=6, m=2, tl=0, dr=9, sr=9, sl=15, rr=8)], fb=7)   # gunshot
+    return patch(0, [op(w=6, m=1, tl=0, dr=9, sl=15, rr=8), op(w=6, m=1, tl=0, dr=8, sr=8, sl=15, rr=8)], fb=7)   # gunshot
 
 
 FAMILIES = [piano, chromatic, organ, guitar, bass, strings, ensemble, brass, reed, pipe, synth_lead, synth_pad,
@@ -284,6 +319,28 @@ def encode(p):
         out += bytes([o["wave"] | o["ksr"] << 5, o["tl"] | o["ksl"] << 6, o["ar"] << 4 | o["dr"], o["sr"] << 4 | o["rr"],
                       o["sl"] << 4 | o["multi"], o["dt"] | o["am"] << 3])
     return bytes(out)
+
+
+def decode_patch(data):
+    """The inverse of encode() for one patch."""
+    n_ops, alg, flags, trim = data[:4]
+    ops = []
+    for k in range(n_ops):
+        b = data[4 + 6 * k:10 + 6 * k]
+        ops.append(dict(wave=b[0] & 31, ksr=b[0] >> 5 & 1, tl=b[1] & 63, ksl=b[1] >> 6, ar=b[2] >> 4, dr=b[2] & 15,
+                        sr=b[3] >> 4, rr=b[3] & 15, sl=b[4] >> 4, multi=b[4] & 15, dt=b[5] & 7, am=b[5] >> 3))
+    return dict(n_ops=n_ops, alg=alg, fb=flags & 7, lfo=flags >> 3 & 3, fb2=flags >> 5,
+                trim=trim - 256 if trim > 127 else trim, ops=ops)
+
+
+def frozen_patches():
+    """The programs that songs in examples/ depend on, as they were when they were approved (tools/bank_frozen.txt)."""
+    out = {}
+    with open(os.path.join(HERE, "bank_frozen.txt")) as f:
+        for line in f:
+            prog, hexbytes = line.split()
+            out[int(prog)] = decode_patch(bytes.fromhex(hexbytes))
+    return out
 
 
 def bank_bytes(patches):
@@ -326,7 +383,7 @@ class Meter:
         self.fast = C.create_string_buffer(65536)
         self.bulk = C.create_string_buffer(65536)
         self.cfg = Cfg(RATE, 1, 4)
-        self.buf = (C.c_int16 * (RATE * 2))()
+        self.buf = (C.c_int16 * (RATE * 4))()
 
     def render(self, p, note=60, vel=100, gate=1000, secs=1.5):
         c = Patch()
@@ -345,6 +402,19 @@ class Meter:
         x = self.render(p)[: int(0.3 * RATE)]
         return float(np.sqrt((x ** 2).mean()) + 1e-9)
 
+    def level_short(self, p):
+        """The loudest 50 ms of the first 0.3 s, for sounds that are over before 0.3 s are."""
+        x = self.render(p)[: int(0.3 * RATE)]
+        n = RATE // 20
+        return float(max(np.sqrt((x[i:i + n] ** 2).mean()) for i in range(0, len(x) - n, n // 2)) + 1e-9)
+
+    def decay09(self, p):
+        """The level 0.9 s after the start against the peak, in dB (1 s gate)."""
+        x = self.render(p, secs=1.2)
+        n = RATE // 100
+        env = [np.sqrt((x[i:i + n] ** 2).mean()) + 1e-9 for i in range(0, len(x) - n, n)]
+        return 20 * math.log10(env[90] / max(env))
+
 
 def f0_of(x):
     """The strongest period between 30 Hz and 2 kHz, by autocorrelation, in Hz."""
@@ -357,27 +427,72 @@ def f0_of(x):
 
 CARRIERS = {(2, 0): [1], (2, 1): [0, 1], (4, 0): [0, 1, 2, 3], (4, 1): [3], (4, 2): [3], (4, 3): [1, 3],
             (4, 4): [0, 3], (4, 5): [0, 2, 3]}
-MIN_CENTROID = 450.0   # Hz for note 60: below this a sound is a bare sine once the attack has passed
+MIN_CENTROID = 420.0   # Hz for note 60, measured 0.5 to 0.95 s after the start: below this a sound is a bare sine
 
 
 def centroid(m, p):
-    x = m.render(p, secs=0.7)[int(0.05 * RATE):int(0.6 * RATE)]
+    x = m.render(p, secs=1.0)[int(0.5 * RATE):int(0.95 * RATE)]
     sp = np.abs(np.fft.rfft(x * np.hanning(len(x)))) ** 2
     f = np.fft.rfftfreq(len(x), 1 / RATE)
     return float((sp * f).sum() / (sp.sum() + 1e-9))
 
 
 def brighten(m, p):
-    """Opens the modulators two TL steps at a time until the sound is no longer a bare sine."""
+    """Keeps the overtones of a sound that settles into a bare sine: the modulators sustain at a higher level
+    (SL down to 6), then open (TL down to 8, two steps at a time), until the centroid of the tail reaches 420 Hz."""
     mods = [i for i in range(p["n_ops"]) if i not in CARRIERS[(p["n_ops"], p["alg"])] and p["ops"][i]["tl"] < 63]
     if not mods:
         return
     p["trim"] = 0
-    for _ in range(8):
-        if centroid(m, p) >= MIN_CENTROID or all(p["ops"][i]["tl"] <= 6 for i in mods):
+    for _ in range(14):
+        if centroid(m, p) >= MIN_CENTROID:
             break
+        done = True
         for i in mods:
-            p["ops"][i]["tl"] = max(6, p["ops"][i]["tl"] - 2)
+            o = p["ops"][i]
+            if o["sl"] > 6:
+                o["sl"] -= 1
+                done = False
+            elif o["dr"] > 5:
+                o["dr"] -= 1
+                done = False
+            elif o["tl"] > 8:
+                o["tl"] = max(8, o["tl"] - 2)
+                done = False
+        if done:
+            break
+
+
+def release_time(m, p):
+    """Seconds from the key-off of a 0.3 s note until the level is 60 dB under its peak (9.9: not within 2.2 s)."""
+    x = m.render(p, gate=300, secs=2.6)
+    n = RATE // 100
+    env = np.array([np.sqrt((x[i:i + n] ** 2).mean()) + 1e-9 for i in range(0, len(x) - n, n)])
+    below = np.nonzero(env[31:] < env.max() * 1e-3)[0]
+    return float(below[0] * 0.01) if len(below) else 9.9
+
+
+def tighten_release(m, p, limit):
+    """Raises the release rate of the carriers, one step at a time up to 9, until the tail is short enough."""
+    carriers = CARRIERS[(p["n_ops"], p["alg"])]
+    for _ in range(4):
+        if release_time(m, p) <= limit:
+            break
+        done = True
+        for c in carriers:
+            if p["ops"][c]["rr"] < 9:
+                p["ops"][c]["rr"] += 1
+                done = False
+        if done:
+            break
+
+
+# the longest tail allowed after key-off, by family (GM program // 8); sound effects keep theirs
+RELEASE_LIMIT = {0: 0.9, 1: 1.2, 2: 0.9, 3: 0.9, 4: 0.9, 5: 1.2, 6: 1.2, 7: 0.9, 8: 0.9, 9: 0.9, 10: 0.9, 11: 1.2, 12: 1.2,
+                 13: 0.9, 14: 0.9}
+
+
+SHORT_LEVEL = 3000.0   # the 50 ms level of a sound that is over before 0.3 s are
 
 
 def normalise(patches, report=False):
@@ -387,9 +502,12 @@ def normalise(patches, report=False):
     for prog, p in enumerate(patches):
         p["trim"] = 0
         brighten(m, p)
+        if prog // 8 in RELEASE_LIMIT:
+            tighten_release(m, p, RELEASE_LIMIT[prog // 8])
+        short = m.decay09(p) < -20
         for _ in range(4):
-            r = m.level(p)
-            db = 20 * math.log10(TARGET_RMS / r)
+            r = m.level_short(p) if short else m.level(p)
+            db = 20 * math.log10((SHORT_LEVEL if short else TARGET_RMS) / r)
             if db >= 0:   # too quiet: open the carriers one step at a time (0.75 dB each)
                 steps = max(1, round(db / 0.75))
                 carriers = CARRIERS[(p["n_ops"], p["alg"])]
@@ -410,5 +528,7 @@ def normalise(patches, report=False):
 
 if __name__ == "__main__":
     bank = normalise(design(), report="--report" in sys.argv)
+    for prog, p in frozen_patches().items():   # kept as approved, whatever the passes above would give today
+        bank[prog] = p
     open(sys.argv[1], "wb").write(bank_bytes(bank))
     print(sys.argv[1], len(bank_bytes(bank)), "bytes")

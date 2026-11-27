@@ -44,5 +44,5 @@
 | `tools/gen_canon_lofi.py`、`examples/canon-lofi.mmf` | 上と同じ元のローファイ編曲。コード進行と音型は `gen_canon_ringtone.py` と共通。テンポ約 72 BPM、スウィング、固定シードのタイミングとベロシティの揺らぎ、7 度を足した分散和音、リムショットとハイハットの控えめなパターン、ピッチベンドによるゆっくりした音程の揺れは自作のスクリプトに書いてある。.mmf はスクリプトの出力で、MIT で配布する |
 | `tools/gen_canon_game.py`、`examples/canon-game.mmf` | 上と同じ元のゲーム音楽風の編曲。コード進行と音型は `gen_canon_ringtone.py` と共通。16 分音符の旋律、構成、ドラム、パンとエクスプレッションとピッチベンドの動き、サスティンペダルの使い方は自作のスクリプトに書いてある。埋め込みの FM 音色 11 個（矩形波リード、FM ベル、エレクトリックピアノ、FM ベース、三角波ベース、パッドなど）のパラメータも自作で、ほかの音色データは使っていない。.mmf はスクリプトの出力で、MIT で配布する |
 | `tools/gen_canon_rock.py`、`examples/canon-rock.mmf` | 上と同じ元のロック編曲。コード進行と音型は `gen_canon_ringtone.py` と共有する。2 本のディストーション系ギターとベースが 1 小節目から 8 分音符ごとにコードの根音を同時に鳴らす 3 ピースバンドの編成（イントロとヴァースはパームミュート、サビは開放）と、8 ビートのドラム、音型に装飾（装飾音、ハンマリングオン、下降のラン）を入れたリード、4 周目のギターソロ（ベンドとトリル）の組み立ては、このファイルで書いた。利用者の依頼による |
-| `tools/gen_default_*.py`、`tools/audition_bank.py` | 自作。上のデータの生成器と、聴くための MIDI の書き出し |
+| `tools/gen_default_*.py`、`tools/audition_bank.py`、`tools/audit_bank.py`、`tools/bank_frozen.txt` | 自作。上のデータの生成器、聴くための MIDI の書き出し、音色バンクの測定と目標との照合、デモ曲が使う音色のバイト列 |
 | `tools/pack_drum_pcm.py`、`tools/profile_lib.py`、`tools/mss2wav.c`、`tools/mss_bench.c`、`tools/emu/` | 自作 |
