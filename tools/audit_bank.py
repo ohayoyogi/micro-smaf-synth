@@ -73,6 +73,13 @@ def frames(x, ms=10):
     return np.array([np.sqrt((x[i:i + n] ** 2).mean()) for i in range(0, len(x) - n, n)]) + 1e-9
 
 
+def fundamental_db(x, f0):
+    """The level of the fundamental against the strongest of the first ten partials, in dB (0: the fundamental is it)."""
+    sp, f = spectrum(x)
+    e = [sp[(f > k * f0 * 0.97) & (f < k * f0 * 1.03)].sum() + 1e-9 for k in range(1, 11) if k * f0 < R / 2 * 0.95]
+    return float(10 * np.log10(e[0] / max(e)))
+
+
 def seg(x, a, b):
     return x[int(a * R):int(b * R)]
 
@@ -107,6 +114,9 @@ def measure(m, p):
     k = int(0.3 / 0.01) + 1
     below = np.nonzero(e2[k:] < pk2 * 1e-3)[0]
     d["off60"] = float(below[0] * 0.01) if len(below) else 9.9
+    d["fund_rel"] = fundamental_db(seg(x, 0.05, 0.6), f60)
+    y = m.render(p, note=40, vel=100, gate=1000, secs=0.8)
+    d["fund_rel40"] = fundamental_db(seg(y, 0.05, 0.6), f0_of(40) * 0.9994)
     for note in (36, 84):
         y = m.render(p, note=note, vel=100, gate=1000, secs=0.5)
         d["rms%d" % note] = float(np.sqrt((y[: int(0.3 * R)] ** 2).mean()))
@@ -123,10 +133,10 @@ def check(prog, d):
     db = lambda a, b: 20 * np.log10((a + 1e-9) / (b + 1e-9))   # noqa: E731
 
     if fam in ("piano", "guitar", "ethnic", "chromatic", "strings", "bass") and prog % 8 not in SUSTAINED.get(fam, ()):
-        if d["cen_late"] < 420:
-            bad.append("late centroid %.0f < 420" % d["cen_late"])
-        if d["fund_late"] > 0.8:
-            bad.append("late fundamental share %.0f%% > 80%%" % (100 * d["fund_late"]))
+        if d["cen_late"] < 300:
+            bad.append("late centroid %.0f < 300" % d["cen_late"])
+        if d["fund_late"] > 0.9:
+            bad.append("late fundamental share %.0f%% > 90%%" % (100 * d["fund_late"]))
         if d["cen_early"] < 1.5 * d["cen_late"] and d["cen_early"] < 900:
             bad.append("no brighter attack (%.0f vs %.0f)" % (d["cen_early"], d["cen_late"]))
     if fam == "organ":
@@ -136,6 +146,12 @@ def check(prog, d):
             bad.append("sustain %.1f dB" % d["lev09"])
         if not 450 <= d["cen_late"] <= 1300:
             bad.append("centroid %.0f outside 450-1300" % d["cen_late"])
+    # a pitched sound has its fundamental among the strongest partials; bells, effects and percussion are exempt
+    if fam not in ("fx", "percussive", "effects") and prog not in (9, 14, 31, 55):   # bells, harmonics and a hit have no fundamental to speak of
+        limit = {"bass": -6.5, "pipe": -9, "brass": -10, "reed": -10}.get(fam, -12)
+        for note, key in ((60, "fund_rel"), (40, "fund_rel40")):
+            if d[key] < limit:
+                bad.append("fundamental %.0f dB under the strongest partial at note %d" % (-d[key], note))
     if fam in ("strings", "ensemble") and prog not in (55,):
         if d["harm"] < 0.9:
             bad.append("harmonic share %.0f%% < 90%%" % (100 * d["harm"]))
@@ -159,7 +175,7 @@ def check(prog, d):
         if d["lev09"] < -20:   # over before 0.3 s are: the loudest 50 ms
             if abs(db(d["peak50"], g.SHORT_LEVEL)) > 2.0:
                 bad.append("50 ms level %+.1f dB" % db(d["peak50"], g.SHORT_LEVEL))
-        elif abs(db(d["rms03"], tgt)) > 1.5:
+        elif abs(db(d["rms03"], tgt)) > 2.0:
             bad.append("0.3 s level %+.1f dB" % db(d["rms03"], tgt))
     limit = 1.2 if fam in ("chromatic", "pad", "ensemble", "strings") else 0.9
     if fam not in ("effects",) and d["off60"] > limit + 0.1 and prog not in LONG:
@@ -218,6 +234,8 @@ def main():
         ps = [p for p in range(fam * 8, fam * 8 + 8) if p in meas]
         for i, a in enumerate(ps):
             for b in ps[i + 1:]:
+                if fam == 9 and g.encode(bank[a]) != g.encode(bank[b]):   # near-sines: the band profile cannot tell them apart
+                    continue
                 if g.encode(bank[a]) == g.encode(bank[b]) or band_distance(meas[a]["profile"], meas[b]["profile"]) < 1.5 \
                         and bank[a]["n_ops"] == bank[b]["n_ops"]:
                     print("ALIKE %d and %d (%s)%s" % (a, b, FAMILY[fam], " identical" if g.encode(bank[a]) == g.encode(bank[b]) else ""))

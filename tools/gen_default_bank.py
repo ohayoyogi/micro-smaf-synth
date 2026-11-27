@@ -10,6 +10,7 @@ shaped to the envelope tables of tools/gen_default_profile.py. Nothing is fitted
 another device. The loudness of each program is then set by `trim` so that all of them play at
 about the same level (the RMS of the first 0.3 s of note 60 at velocity 100).
 """
+import copy
 import ctypes as C
 import math
 import os
@@ -46,8 +47,8 @@ def piano(i):
         return patch(3, [op(m=1, tl=16, dr=6, sl=6, ksl=1), op(m=1, tl=4, dr=6, sr=3, sl=9, rr=8),
                          op(m=2, tl=24, dr=8, sl=8, ksl=1), op(m=1, tl=8, dr=5, sr=3, sl=8, rr=8)])
     if i == 1:   # bright acoustic
-        return patch(3, [op(m=1, tl=12, dr=6, sl=6, ksl=1), op(m=1, tl=4, dr=6, sr=3, sl=9),
-                         op(m=3, tl=22, dr=8, sl=7, ksl=1), op(m=1, tl=10, dr=5, sr=3, sl=8)])
+        return patch(3, [op(m=1, tl=16, dr=6, sl=6, ksl=1), op(m=1, tl=4, dr=6, sr=3, sl=9),
+                         op(m=3, tl=26, dr=8, sl=7, ksl=1), op(m=1, tl=10, dr=5, sr=3, sl=8)])
     if i == 2:   # electric grand
         return patch(3, [op(m=1, tl=16, dr=6, sl=7, ksl=1), op(m=1, tl=4, dr=5, sr=3, sl=8),
                          op(m=4, tl=28, dr=8, sl=8, ksl=1), op(m=1, tl=12, dr=5, sr=3, sl=8)])
@@ -67,9 +68,9 @@ def piano(i):
 
 def chromatic(i):
     # a bell: the modulator is a high integer multiple, the carrier rings
-    mods = [5, 4, 3, 7, 3, 4, 5, 5]
+    mods = [5, 4, 3, 7, 4, 4, 5, 5]
     car_dr = [8, 7, 6, 4, 8, 6, 5, 7]
-    return patch(0, [op(m=pick(mods, i), tl=6 + i if i != 6 else 10, dr=7 if i in (3, 6) else 9, sl=11 if i == 3 else 10 if i == 6 else 14), op(m=2 if i == 2 else 1, tl=2, dr=car_dr[i], sr=3, sl=10, rr=7)],
+    return patch(0, [op(m=pick(mods, i), tl=6 + i if i != 6 else 10, dr=7 if i in (3, 6) else 9, sl=11 if i == 3 else 10 if i == 6 else 14), op(m=1, tl=2, dr=car_dr[i], sr=3, sl=10, rr=7)],
                  fb=2 if i == 6 else 0)
 
 
@@ -127,9 +128,9 @@ def bass(i):
     if i == 4:   # slap 1
         return patch(0, [op(m=2, tl=12, dr=10, sl=6, ksl=2), op(m=1, tl=2, dr=6, sr=3, sl=5, rr=9)], fb=3)
     if i == 5:   # slap 2
-        return patch(0, [op(m=3, tl=12, dr=10, sl=6, ksl=2), op(m=1, tl=2, dr=6, sr=3, sl=5, rr=9)], fb=3)
+        return patch(0, [op(m=3, tl=14, dr=10, sl=6, ksl=2), op(m=1, tl=2, dr=6, sr=3, sl=5, rr=9)], fb=3)
     if i == 6:   # synth bass 1: a saw with a short filter-like sweep
-        return patch(0, [op(w=7, m=1, tl=2, dr=7, sl=6), op(w=0, m=1, tl=2, dr=4, sr=1, sl=2, rr=9)], fb=0)
+        return patch(1, [op(w=7, m=1, tl=2, dr=7, sl=6), op(w=0, m=1, tl=0, dr=4, sr=1, sl=2, rr=9)], fb=0)
     return patch(0, [op(w=6, m=1, tl=0, dr=7, sl=7), op(w=0, m=1, tl=2, dr=4, sr=1, sl=2, rr=9)], fb=0)  # synth bass 2
 
 
@@ -208,15 +209,15 @@ def reed(i):
     if i == 5:   # English horn: the same, rounder
         return patch(0, [op(m=1, tl=24, ar=10, dr=6, sl=2, rr=8), op(w=6, m=1, tl=4, ar=11, dr=5, sl=1, rr=8)], fb=1)
     if i == 6:   # bassoon
-        return patch(0, [op(m=2, tl=20, ar=10, dr=6, sl=2, rr=8), op(w=0, m=1, tl=2, ar=11, dr=5, sl=1, rr=8)], fb=2)
+        return patch(0, [op(m=2, tl=26, ar=10, dr=6, sl=2, rr=8), op(w=0, m=1, tl=2, ar=11, dr=5, sl=1, rr=8)], fb=2)
     return patch(0, [op(m=2, tl=26, ar=11, dr=6, sl=2, rr=8), op(w=6, m=1, tl=2, ar=12, dr=5, sl=1, rr=8)], fb=1)   # clarinet
 
 
 def pipe(i):
     # a nearly pure carrier with a little noise from feedback, and a breath at the start
-    return patch(0, [op(m=[1, 1, 1, 1, 2, 1, 1, 2][i] if i != 1 else 2, tl=[12, 14, 14, 18, 12, 24, 34, 26][i], ar=11, dr=8, sl=3, rr=8),
+    return patch(0, [op(m=[1, 1, 1, 1, 2, 1, 1, 2][i], tl=[12, 25, 14, 18, 12, 26, 40, 26][i], ar=11, dr=8, sl=3, rr=8),
                      op(m=1, tl=2, ar=[11, 10, 11, 12, 13, 9, 11, 10][i], dr=0, rr=8, am=1 if i in (3, 5) else 0)],
-                 fb=[1, 1, 2, 1, 0, 3, 2, 0][i])
+                 fb=[1, 0, 2, 1, 0, 3, 0, 0][i])
 
 
 def synth_lead(i):
@@ -229,12 +230,12 @@ def synth_lead(i):
     if i == 3:   # chiff
         return patch(0, [op(m=3, tl=14, ar=14, dr=10, sl=13, rr=9), op(m=1, tl=2, ar=13, rr=8)], fb=2)
     if i == 4:   # charang
-        return patch(0, [op(w=7, m=1, tl=6, ar=14, rr=9), op(w=6, m=1, tl=4, ar=14, rr=9)], fb=4)
+        return patch(1, [op(w=7, m=1, tl=4, ar=14, rr=9), op(w=6, m=1, tl=8, ar=14, rr=9, dt=2)], fb=2)
     if i == 5:   # voice
         return patch(0, [op(m=2, tl=30, ar=11, rr=8, am=1), op(m=1, tl=2, ar=11, rr=8, am=1)], fb=1)
     if i == 6:   # fifths: a second carrier a fifth up is not an integer, so a third harmonic stands in
-        return patch(0, [op(w=7, m=1, tl=6, ar=14, rr=9), op(w=7, m=3, tl=14, ar=14, rr=9)], fb=1)
-    return patch(0, [op(w=7, m=1, tl=8, ar=14, rr=9), op(w=6, m=1, tl=6, ar=14, rr=9, dt=3)], fb=2)   # bass + lead
+        return patch(1, [op(w=7, m=1, tl=4, ar=14, rr=9), op(w=7, m=3, tl=10, ar=14, rr=9)], fb=0)
+    return patch(1, [op(w=7, m=1, tl=4, ar=14, rr=9), op(w=6, m=2, tl=10, ar=14, rr=9, dt=1)], fb=0)   # bass + lead
 
 
 def synth_pad(i):
@@ -426,6 +427,16 @@ def centroid(m, p):
     return float((sp * f).sum() / (sp.sum() + 1e-9))
 
 
+def fundamental_db(m, p):
+    """The fundamental against the strongest of the first ten partials at note 60, in dB."""
+    x = m.render(p, secs=0.7)[int(0.05 * RATE):int(0.6 * RATE)]
+    sp = np.abs(np.fft.rfft(x * np.hanning(len(x)))) ** 2
+    f = np.fft.rfftfreq(len(x), 1 / RATE)
+    f0 = 440.0 * 2 ** (-9 / 12.0) * 0.9994
+    e = [sp[(f > k * f0 * 0.97) & (f < k * f0 * 1.03)].sum() + 1e-9 for k in range(1, 11) if k * f0 < RATE / 2 * 0.95]
+    return float(10 * np.log10(e[0] / max(e)))
+
+
 def brighten(m, p):
     """Keeps the overtones of a sound that settles into a bare sine: the modulators sustain at a higher level
     (SL down to 6), then open (TL down to 8, two steps at a time), until the centroid of the tail reaches 420 Hz."""
@@ -436,6 +447,7 @@ def brighten(m, p):
     for _ in range(14):
         if centroid(m, p) >= MIN_CENTROID:
             break
+        before = copy.deepcopy(p)
         done = True
         for i in mods:
             o = p["ops"][i]
@@ -449,6 +461,9 @@ def brighten(m, p):
                 o["tl"] = max(8, o["tl"] - 2)
                 done = False
         if done:
+            break
+        if fundamental_db(m, p) < -10:   # the overtones outweigh the fundamental: keep the step before
+            p.update(before)
             break
 
 
