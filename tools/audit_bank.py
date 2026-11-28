@@ -81,6 +81,12 @@ def strongest_partial(x, f0):
     return 1 + int(np.argmax(e))
 
 
+def edge(x):
+    """The steepest step of the wave against its RMS. A sine has about 0.1 to 0.2; a saw or a square carries a jump
+    of its full height once per period, and a modulator driven too hard gives the same ragged edges: that is the buzz."""
+    return float(np.abs(np.diff(x)).max() / (np.sqrt((x ** 2).mean()) + 1e-9))
+
+
 def partials_db(x, f0, n=8):
     """The level of the first n partials against the strongest of them, in dB."""
     sp, f = spectrum(x)
@@ -135,6 +141,8 @@ def measure(m, p):
     d["fund_rel40"] = fundamental_db(seg(y, 0.05, 0.6), f0_of(40) * 0.9994)
     d["lev50"] = float(20 * np.log10(env[5] / env[:60].max()))   # 50 ms after the start, against the loudest of the first 0.6 s
     d["parts"] = partials_db(seg(x, 0.5, 0.95), f60)
+    d["edge_lo"] = max(edge(seg(m.render(p, note=n, vel=100, gate=500, secs=0.7), 0.1, 0.5)) for n in (40, 52, 64))
+    d["edge76"] = edge(seg(m.render(p, note=76, vel=100, gate=500, secs=0.7), 0.1, 0.5))
     h = m.render(p, note=60, vel=100, gate=3200, secs=3.6)   # a long hold: drift and sub-audio content show up here
     hold = seg(h, 0.5, 3.0)
     sp_h = np.abs(np.fft.rfft(hold)) ** 2
@@ -165,6 +173,11 @@ def check(prog, d):
     db = lambda a, b: 20 * np.log10((a + 1e-9) / (b + 1e-9))   # noqa: E731
 
     kind = bank_spec.SPEC[prog]["kind"]
+    lo, hi = EDGE_LIMITS.get(fam, (None, None))   # a voice that buzzes: its wave has edges far steeper than its family's
+    if lo is not None and d["edge_lo"] > lo:
+        bad.append("the wave is ragged (steepest edge %.1f x RMS at notes 40-64, limit %.1f)" % (d["edge_lo"], lo))
+    if hi is not None and d["edge76"] > hi:
+        bad.append("the wave is ragged (steepest edge %.1f x RMS at note 76, limit %.1f)" % (d["edge76"], hi))
     if kind in ("plucked", "struck") and fam in ("piano", "guitar", "bass") and prog != 31:
         for note in (40, 52):
             if d["late_fund%d" % note] < (-18 if fam == "piano" else -14):
@@ -197,6 +210,11 @@ def check(prog, d):
             if abs(db(d["rms%d" % note], d["rms03"])) > 4.5:
                 bad.append("note %d level %+.1f dB against note 60" % (note, db(d["rms%d" % note], d["rms03"])))
     return bad
+
+
+# the steepest edge of the wave against its RMS (notes 40-64, note 76) that a family may have
+EDGE_LIMITS = {"bass": (2.0, 3.2), "pipe": (2.0, 2.5), "organ": (2.5, 3.0), "pad": (3.0, 3.6), "piano": (3.0, None),
+               "lead": (3.0, 3.0)}
 
 
 # programs whose tremolo or throb must be fast enough to be heard as one (the LFO has four rates)

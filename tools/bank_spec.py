@@ -729,3 +729,5 @@ _revise(80, brief="A round square-type lead: an instant, soft, hollow tone, near
 # is about 2 times the RMS in the lead register, against about 3.5 for two plain saws).
 _revise(81, brief="A sawtooth lead that stays smooth on top: an instant, bright but not buzzy tone, a saw that gives way to a sine as the notes go up, steady while held.",
         cen_late_hz=(580, 1600), cen_early_hz=(450, 1800), hf=(0.0, 0.2))
+# The fifths lead is tamed like the sawtooth lead: the saws give way with the pitch, so it is a little darker.
+_revise(86, cen_early_hz=(450, 2200), cen_late_hz=(550, 1800))
