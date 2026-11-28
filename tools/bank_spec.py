@@ -724,4 +724,4 @@ _revise(54, attack_s=(0.08, 0.4))
 _revise(14, harm_min=0.6)
 # The square lead is a round one on purpose: a sine with a faint square behind it ("poo" rather than "buzz").
 _revise(80, brief="A round square-type lead: an instant, soft, hollow tone, nearly a sine with a faint square behind it, steady while held.",
-        cen_early_hz=(280, 900), cen_late_hz=(280, 760))
+        cen_early_hz=(250, 900), cen_late_hz=(250, 760))

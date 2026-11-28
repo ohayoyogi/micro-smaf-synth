@@ -163,7 +163,7 @@ VOICES[82] = patch(0, [op(tl=26, ar=9),
                  fb=2)   # Lead 3 (calliope)
 
 VOICES[84] = patch(1, [op(w=7, tl=0, rr=9),
-                   op(w=6, m=3, tl=8, rr=9)],
+                   op(w=6, m=3, tl=3, rr=9)],
                  fb=0)   # Lead 5 (charang)
 
 VOICES[85] = patch(0, [op(m=2, tl=30, ar=8, am=1),
@@ -297,7 +297,7 @@ VOICES[73] = patch(3, [op(tl=36, ar=11),
                  fb=7, fb2=7)   # Flute
 
 VOICES[81] = patch(1, [op(w=7, tl=2, ar=14, rr=9),
-                   op(w=7, m=2, tl=14, ar=14, rr=9)],
+                   op(w=7, m=2, tl=8, ar=14, rr=9)],
                  fb=0)   # Lead 2 (sawtooth)
 
 VOICES[108] = patch(0, [op(m=6, tl=22, dr=10, sl=15),
@@ -312,7 +312,7 @@ VOICES[125] = patch(0, [op(w=6, tl=16, ar=8, rr=7, am=4),
                    op(w=6, tl=1, ar=8, rr=7, am=4)],
                  fb=6, lfo=3)   # Helicopter
 
-VOICES[127] = patch(0, [op(w=6, dr=7, sl=15),
+VOICES[127] = patch(0, [op(w=6, m=3, dr=7, sl=15),
                    op(w=6, dr=10, sr=8, sl=15)],
                  fb=7)   # Gunshot
 

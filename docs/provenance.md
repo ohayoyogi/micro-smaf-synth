@@ -11,7 +11,7 @@
 | ファイル | 生成器と入力 |
 |---|---|
 | `src/tables.c` | `tools/gen_tables.py`。正弦、A4 = 440 Hz の平均律、TL（1 段 0.75 dB）、`trim`、ピッチベンドを、式から計算する |
-| `src/profile_default.c` | `tools/gen_default_profile.py`。波形（正弦、半波整流、全波整流、4 分の 1 周期のパルス、倍速の半波と全波、矩形、鋸歯と、その加工）、エンベロープの時間（1.8 倍ずつの等比）、サスティン（3 dB 刻み）、ベロシティ（v^2 と v^1.5）、キースケール（1.5、3、6 dB/oct）、LFO、AM、デチューン、各種の利得。値はこのプロジェクトの設計 |
+| `src/profile_default.c` | `tools/gen_default_profile.py`。波形（正弦、半波整流、全波整流、4 分の 1 周期のパルス、倍速の半波と全波、矩形、鋸歯と、その加工。矩形と鋸歯は高調波を 24 本に制限し、Lanczos の係数でリップルを抑える）、エンベロープの時間（1.8 倍ずつの等比）、サスティン（3 dB 刻み）、ベロシティ（v^2 と v^1.5）、キースケール（1.5、3、6 dB/oct）、LFO、AM、デチューン、各種の利得。値はこのプロジェクトの設計 |
 | `src/gm_bank.c` | `tools/gen_default_bank.py` の出力を `tools/gen_gm_bank.py` が C にしたもの。128 個の GM 音色を、FM 合成の一般的な作り方（撥弦は減衰する変調器、オルガンは倍音の積み重ね、ストリングスと PAD はデチューンした 2 組、など）で設計し、`trim` で音量をそろえた |
 | `src/drum_pcm_data.inc`、`drum_pcm_idx.inc`、`drum_pcm_rate.inc` | `tools/gen_default_drums.py` が合成したサンプル（ピッチの掃引、濾過したノイズ、非整数倍の部分音）を、`tools/pack_drum_pcm.py` が 24 kHz（低域だけのキーは 12 kHz）の 4 ビット ADPCM にしたもの。ADPCM の方式は `src/pcm.c` と同じ。プロファイルのブロックにドラムのブロックを入れると、これを差し替えられる（`mss_profile` の `drum_pcm`、`drum_idx`、`drum_rate_hz`、鍵ごとの音量 `drum_key_gain_q10`、飽和の水準 `drum_clip`） |
 

@@ -9,7 +9,7 @@ Everything here is a design choice of this project, written down as formulas. No
 from another device and nothing is copied from another table.
 
   waveforms   0..7    sine, half sine, absolute sine, sine pulses of a quarter period, a double-speed half
-                      sine, a double-speed absolute half sine, a square wave, a sawtooth
+                      sine, a double-speed absolute half sine, a square wave, a sawtooth (the last two with 24 harmonics)
               8..14   0..6 with a third harmonic of the same shape added
               16..22  0..6 pushed through a soft clip
               24..30  0..6 with the phase bent by a sine
@@ -37,6 +37,16 @@ import sys
 N = 512
 
 
+HARMONICS = 24   # the square and the saw carry this many harmonics: the table is read without interpolation, so a
+                 # wave with more would fold back into the audible range on the high notes
+
+
+def sigma(k):
+    """The Lanczos factor of harmonic k of HARMONICS: it removes most of the Gibbs ripple of a cut-off series."""
+    t = math.pi * k / (HARMONICS + 1)
+    return math.sin(t) / t
+
+
 def base(i, x):
     """The i-th basic shape at phase x (radians); -1..1."""
     x = x % (2 * math.pi)
@@ -53,9 +63,9 @@ def base(i, x):
         return math.sin(2 * x) if x < math.pi else 0.0
     if i == 5:
         return abs(math.sin(2 * x)) if x < math.pi else 0.0
-    if i == 6:
-        return 1.0 if s >= 0 else -1.0
-    return 2 * (x / (2 * math.pi)) - 1
+    if i == 6:   # square: odd harmonics up to HARMONICS, with the Lanczos factor that tames the ripple
+        return 4 / math.pi * sum(sigma(k) * math.sin(k * x) / k for k in range(1, HARMONICS + 1, 2))
+    return -2 / math.pi * sum(sigma(k) * math.sin(k * x) / k for k in range(1, HARMONICS + 1))   # saw, rising
 
 
 def shape(n, x):

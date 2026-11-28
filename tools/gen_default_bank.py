@@ -84,9 +84,9 @@ def organ(i):
         return patch(0, [op(w=6, m=1, tl=14, ar=11, rr=8), op(w=0, m=2, tl=8, ar=11, rr=8),
                          op(w=0, m=3, tl=16, ar=11, rr=8), op(w=0, m=1, tl=4, ar=11, rr=8, dt=2)], fb=2)
     if i in (5, 7):   # accordion, and the tango accordion with a wider beat
-        return patch(0, [op(w=6, m=1, tl=12, ar=10, rr=7), op(w=0, m=2, tl=10, ar=10, rr=7),
-                         op(w=6, m=1, tl=14, ar=10, rr=7, dt=5 if i == 5 else 7), op(w=0, m=1, tl=4, ar=10, rr=7, dt=2, am=1)],
-                     fb=1 if i == 5 else 2)
+        return patch(0, [op(w=6, m=1, tl=8, ar=10, rr=7), op(w=0, m=2, tl=4, ar=10, rr=7),
+                         op(w=6, m=1, tl=10, ar=10, rr=7, dt=5 if i == 5 else 7), op(w=0, m=1, tl=9, ar=10, rr=7, dt=2, am=1)],
+                     fb=5 if i == 5 else 4)
     return patch(0, [op(w=6, m=1, tl=10, ar=12, rr=8), op(w=0, m=3, tl=10, ar=12, rr=8),
                      op(w=0, m=5, tl=12, ar=12, rr=8), op(w=0, m=1, tl=2, ar=12, rr=8)], fb=1)   # harmonica
 
@@ -105,7 +105,7 @@ def guitar(i):
     if i == 4:   # muted: short
         return patch(0, [op(m=1, tl=12, dr=10, sl=12), op(m=1, tl=0, dr=9, sr=8, sl=10, rr=10)], fb=3)
     if i == 5:   # overdriven: a square carrier with feedback
-        return patch(0, [op(w=6, m=1, tl=14, dr=5, sl=9), op(w=6, m=1, tl=2, dr=4, sr=2, sl=7, rr=8)], fb=4)
+        return patch(0, [op(w=6, m=1, tl=11, dr=5, sl=9), op(w=6, m=1, tl=2, dr=4, sr=2, sl=7, rr=8)], fb=4)
     if i == 6:   # distortion
         return patch(0, [op(w=6, m=1, tl=8, dr=4, sl=8), op(w=6, m=1, tl=0, dr=3, sr=1, sl=6, rr=8)], fb=6)
     return patch(0, [op(m=4, tl=12, dr=11, sl=15), op(m=2, tl=2, dr=8, sr=6, sl=11, rr=9)], fb=0)  # harmonics
