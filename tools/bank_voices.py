@@ -345,3 +345,7 @@ VOICES[75] = patch(3, [op(m=2, tl=32, ar=11),
                    op(tl=0, ar=12),
                    op(m=2, tl=14, ar=10, dr=7, sl=2)],
                  fb=7, fb2=7)   # Pan Flute
+
+VOICES[39] = patch(0, [op(tl=14, ar=15, dr=7, sl=7, rr=9),
+                   op(tl=2, ar=15, dr=4, sr=1, sl=2, rr=9)],
+                 fb=0)   # Synth Bass 2: a sine modulator that falls away over a sine carrier; no square, which buzzed
