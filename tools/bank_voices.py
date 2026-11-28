@@ -296,9 +296,11 @@ VOICES[73] = patch(3, [op(tl=36, ar=11),
                    op(m=2, tl=20, ar=9, dr=6, sl=3)],
                  fb=7, fb2=7)   # Flute
 
-VOICES[81] = patch(1, [op(w=7, tl=2, ar=14, rr=9),
-                   op(w=7, m=2, tl=8, ar=14, rr=9)],
-                 fb=0)   # Lead 2 (sawtooth)
+VOICES[81] = patch(0, [op(w=7, tl=0, ksl=1, ar=12, rr=9),
+                   op(tl=4, ar=12, rr=9),
+                   op(w=7, tl=0, ksl=1, ar=12, rr=9),
+                   op(tl=4, ar=12, rr=9)],
+                 fb=0)   # Lead 2 (sawtooth): a saw that gives way to a sine as the notes go up, so it does not buzz on top (every operator twice: the level)
 
 VOICES[108] = patch(0, [op(m=6, tl=22, dr=10, sl=15),
                    op(dr=7, sr=5, sl=10)],
