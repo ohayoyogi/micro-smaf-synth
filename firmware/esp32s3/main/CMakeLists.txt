@@ -5,9 +5,12 @@ set(songs_c ${CMAKE_CURRENT_BINARY_DIR}/songs.c)
 execute_process(COMMAND ${CMAKE_COMMAND} -DOUT=${songs_c} "-DSONGS=${MSS_SONGS}"
                         -P ${CMAKE_CURRENT_LIST_DIR}/../embed.cmake)
 
+include(${MSS_ROOT}/cmake/mss_sources.cmake)
+mss_read_source_names(${MSS_ROOT} MSS_SOURCE_NAMES)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${MSS_ROOT}/mss.mk)
+list(TRANSFORM MSS_SOURCE_NAMES PREPEND ${MSS_ROOT}/src/ OUTPUT_VARIABLE MSS_SOURCES)
+
 idf_component_register(
-    SRCS ${MSS_APP}.c ${songs_c}
-         ${MSS_ROOT}/src/mss.c ${MSS_ROOT}/src/engine.c ${MSS_ROOT}/src/smf.c
-         ${MSS_ROOT}/src/smaf.c ${MSS_ROOT}/src/tables.c ${MSS_ROOT}/src/drum.c ${MSS_ROOT}/src/profile_default.c ${MSS_ROOT}/src/gm_bank.c ${MSS_ROOT}/src/embedded.c ${MSS_ROOT}/src/voice.c ${MSS_ROOT}/src/pcm.c ${MSS_ROOT}/src/tone.c ${MSS_ROOT}/src/profile.c
+    SRCS ${MSS_APP}.c ${songs_c} ${MSS_SOURCES}
     INCLUDE_DIRS . .. ${MSS_ROOT}/include
     REQUIRES esp_timer esp_system esp_driver_i2s)

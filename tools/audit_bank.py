@@ -116,7 +116,7 @@ def profile(x):
 
 def measure(m, p):
     p = dict(p)
-    f60 = f0_of(60) * 0.9994
+    f60 = f0_of(60)
     x = m.render(p, note=60, vel=100, gate=1000, secs=1.7)
     env = frames(x)
     peak = env.max()
@@ -138,7 +138,7 @@ def measure(m, p):
     d["fund_rel"] = fundamental_db(seg(x, 0.05, 0.6), f60)
     d["top"] = strongest_partial(seg(x, 0.05, 0.6), f60)
     y = m.render(p, note=40, vel=100, gate=1000, secs=0.8)
-    d["fund_rel40"] = fundamental_db(seg(y, 0.05, 0.6), f0_of(40) * 0.9994)
+    d["fund_rel40"] = fundamental_db(seg(y, 0.05, 0.6), f0_of(40))
     d["lev50"] = float(20 * np.log10(env[5] / env[:60].max()))   # 50 ms after the start, against the loudest of the first 0.6 s
     d["parts"] = partials_db(seg(x, 0.5, 0.95), f60)
     d["edge_lo"] = max(edge(seg(m.render(p, note=n, vel=100, gate=500, secs=0.7), 0.1, 0.5)) for n in (40, 52, 64))
@@ -156,12 +156,12 @@ def measure(m, p):
     d["cen_swing"] = float(max(cs) / (min(cs) + 1e-9)) if cs else 1.0
     for note in (40, 52):   # the fundamental late in the note, where a decaying modulator can null it
         z = m.render(p, note=note, vel=100, gate=1000, secs=1.0)
-        d["late_fund%d" % note] = fundamental_db(seg(z, 0.3, 0.9), f0_of(note) * 0.9994)
+        d["late_fund%d" % note] = fundamental_db(seg(z, 0.3, 0.9), f0_of(note))
     for note in (36, 84):
         y = m.render(p, note=note, vel=100, gate=1000, secs=0.5)
         d["rms%d" % note] = float(np.sqrt((y[: int(0.3 * R)] ** 2).mean()))
     y = m.render(p, note=96, vel=100, gate=1000, secs=0.8)
-    d["nonharm96"] = 1.0 - harmonic_share(seg(y, 0.05, 0.6), f0_of(96) * 0.9994)
+    d["nonharm96"] = 1.0 - harmonic_share(seg(y, 0.05, 0.6), f0_of(96))
     return d
 
 
@@ -233,7 +233,7 @@ def continuity(m, p):
     for note in range(45, 97):   # below note 45 a 0.4 s window cannot resolve the partials of the fundamental
         x = m.render(p, note=note, vel=100, gate=500, secs=0.6)
         w = seg(x, 0.1, 0.5)
-        f0 = f0_of(note) * 0.9994
+        f0 = f0_of(note)
         cen.append(np.log2(centroid(w) / f0))
         h1.append(fundamental_db(w, f0))
     return float(np.abs(np.diff(cen)).max()), float(np.abs(np.diff(h1)).max())

@@ -826,20 +826,11 @@ MSS_HOT static void render_voice(voice *v, const mss_profile *prof, int32_t *acc
 #define LIMITER_THRESHOLD 32000 /* output peak the limiter holds blocks under */
 #define LIMITER_RELEASE 164     /* Q15 recovery per block, about 0.5 %: a time constant near 140 ms */
 
-/* Left and right gains (Q15) for a pan position: constant power, 0 dB at the centre and +3 dB on the near side at the edges. */
-static void pan_gains(int pan, int32_t *gl, int32_t *gr)
-{
-    uint32_t phase = (uint32_t)pan * 8454144u; /* pi/2 * pan / 127 as a quarter of a turn */
-
-    *gl = (mss_sine(phase + (1u << 30)) * 46341) >> 15; /* sqrt(2) cos */
-    *gr = (mss_sine(phase) * 46341) >> 15;
-}
-
 MSS_HOT static void add_panned(int32_t *l, int32_t *r, const int32_t *src, int pan)
 {
     int32_t gl, gr;
 
-    pan_gains(pan, &gl, &gr);
+    mss_pan_gains(pan, &gl, &gr);
     for (int t = 0; t < MSS_BLOCK; ++t) {
         l[t] += mul_shr15(src[t], gl);
         r[t] += mul_shr15(src[t], gr);
