@@ -19,7 +19,7 @@ void emb_reset(struct mss_synth *s)
 
 int emb_find(const struct mss_synth *s, int msb, int lsb, int pc)
 {
-    for (int i = 0; i < s->nemb; ++i) {
+    for (int i = s->nemb - 1; i >= 0; --i) {
         const emb_voice *v = &s->emb[i];
 
         if (v->msb == msb && v->lsb == lsb && v->pc == pc) {
@@ -92,6 +92,7 @@ static int vma_patch(const uint8_t *d, size_t n, mss_patch *p)
     p->n_ops = (uint8_t)nops;
     p->alg = (uint8_t)(alg < 2 ? alg : alg - 2);
     p->fb = (d[0] >> 3) & 7;
+    p->lfo = d[0] >> 6;
     for (int i = 0; i < nops; ++i) {
         const uint8_t *q = d + 2 + 5 * i;
         mss_op *o = &p->op[i];
@@ -106,6 +107,7 @@ static int vma_patch(const uint8_t *d, size_t n, mss_patch *p)
         o->sl = q[2] & 15;
         o->tl = q[3] >> 2;
         o->ksl = q[3] & 3;
+        o->am = (q[4] & 8) ? (uint8_t)(1 + ((q[4] >> 4) & 3)) : 0; /* AM gates DAM */
         o->wave = q[4] & 7;
     }
     return 0;
@@ -114,21 +116,12 @@ static int vma_patch(const uint8_t *d, size_t n, mss_patch *p)
 static void define(struct mss_synth *s, int msb, int lsb, int pc, int drumkey, int bo, const mss_patch *p)
 {
     static const int8_t shift[4] = {12, 0, -12, -24};
-    emb_voice *v = NULL;
+    emb_voice *v;
 
-    for (int i = 0; i < s->nemb; ++i) {
-        emb_voice *e = &s->emb[i];
-
-        if (e->msb == msb && e->lsb == lsb && e->pc == pc && e->drumkey == drumkey) {
-            v = e;
-        }
+    if (s->nemb >= MSS_EMB_VOICES) {
+        return;
     }
-    if (v == NULL) {
-        if (s->nemb >= MSS_EMB_VOICES) {
-            return;
-        }
-        v = &s->emb[s->nemb++];
-    }
+    v = &s->emb[s->nemb++];
     v->msb = (uint8_t)msb;
     v->lsb = (uint8_t)lsb;
     v->pc = (uint8_t)pc;

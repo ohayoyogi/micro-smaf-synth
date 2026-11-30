@@ -91,7 +91,8 @@ static void test_loaders(void)
     const uint8_t data[16] = {0};
     mss_patch p;
 
-    CHECK((mss_caps() & (MSS_CAP_MIDI | MSS_CAP_SMAF | MSS_CAP_PATCH)) == (MSS_CAP_MIDI | MSS_CAP_SMAF | MSS_CAP_PATCH));
+    CHECK((mss_caps() & (MSS_CAP_MIDI | MSS_CAP_SMAF | MSS_CAP_TONE_SEQ | MSS_CAP_PATCH | MSS_CAP_PITCH_BEND)) ==
+          (MSS_CAP_MIDI | MSS_CAP_SMAF | MSS_CAP_TONE_SEQ | MSS_CAP_PATCH | MSS_CAP_PITCH_BEND));
     CHECK(mss_load_midi(s, data, sizeof data) == MSS_ERR_FORMAT);
     CHECK(mss_load_midi(s, data, 0) == MSS_ERR_FORMAT);
     CHECK(mss_load_midi(NULL, data, sizeof data) == MSS_ERR_ARG);

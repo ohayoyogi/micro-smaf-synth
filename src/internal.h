@@ -260,6 +260,8 @@ void drum_block(struct mss_synth *s, int32_t acc[MSS_BLOCK]);
 
 /* smf.c: compiles into s->events; returns an MSS_* code. */
 int smf_compile(struct mss_synth *s, const uint8_t *data, size_t len);
+/* Resets clip events, playback cursor and channel state before compiling a new clip. */
+void mss_reset_clip(struct mss_synth *s);
 /* Appends one event to s->events: MSS_OK or MSS_ERR_NOMEM. */
 /* Q12 FM gain of the MTR chunk 5 class (unity otherwise): the square of the master volume. */
 uint32_t engine_fm_master_gain(const struct mss_synth *s);

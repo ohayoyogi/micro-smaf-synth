@@ -279,12 +279,7 @@ int tone_compile(struct mss_synth *s, const uint8_t *data, size_t len)
     tone_ctx c;
     int r;
 
-    s->old_fmt = 0;
-    s->nevents = 0;
-    s->end_frame = 0;
-    s->loaded = 0;
-    emb_reset(s);
-    pcm_reset(s);
+    mss_reset_clip(s);
 
     c.s = s;
     c.d = data;

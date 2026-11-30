@@ -823,7 +823,7 @@ static int apply(ctx *c, trk *t)
             cs->drum_key = e->a;
         }
         if (cs->eng != NO_CH && (t->mobile || cs->eng != 9)) {
-            int emb = t->mobile ? (cs->msb == 124 ? emb_find(c->s, 124, cs->lsb, e->a) : -1) : hemb;
+            int emb = t->mobile ? (cs->msb != 125 ? emb_find(c->s, cs->msb, cs->lsb, e->a) : -1) : hemb;
             int b = emb + 1;
 
             if (t->mobile && cs->msb == 125) {
@@ -1051,12 +1051,7 @@ int smaf_compile(struct mss_synth *s, const uint8_t *data, size_t len)
     int n = 0, r = MSS_OK, first = 1;
     uint64_t end_ms = 0;
 
-    s->nevents = 0;
-    s->end_frame = 0;
-    s->loaded = 0;
-    s->old_fmt = 0;
-    emb_reset(s);
-    pcm_reset(s);
+    mss_reset_clip(s);
     if (len < 8 + 8 + 2 || memcmp(data, "MMMD", 4) != 0) {
         return MSS_ERR_FORMAT;
     }

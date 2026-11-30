@@ -31,7 +31,7 @@ Standard MIDI File、SMAF（.mmf）、MMAPI のトーン列は、読み込み時
 - 声の奪い方。空きがなければ、保持中の声より解放済みの声を、その中で最も静かな声を奪います。`mss_play_tone()` の声は、曲の声より後に奪います。
 - リミッタ。ブロックのピークが 32000 を超えると、ゲインをすぐ下げ、約 140 ms の時定数で戻します（クリップを避けるため）。
 
-`mss_caps()` は `MSS_CAP_MIDI | MSS_CAP_SMAF | MSS_CAP_TONE_SEQ | MSS_CAP_PATCH` を返します。
+`mss_caps()` は `MSS_CAP_MIDI | MSS_CAP_SMAF | MSS_CAP_TONE_SEQ | MSS_CAP_PATCH | MSS_CAP_PITCH_BEND` を返します。
 
 SMAF ローダの制限は次のとおりです。
 
