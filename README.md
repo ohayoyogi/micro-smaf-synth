@@ -21,7 +21,7 @@ Standard MIDI File、SMAF（.mmf）、MMAPI のトーン列は、読み込み時
   時刻は先頭からの経過を毎回丸めて求めるので、丸めの誤差は積み重なりません。
   仕様に合わない列（VERSION 1 で始まらない、範囲外の値、閉じていないブロック、未定義のブロックの再生、ブロックの再帰、奇数長など）と、本体の途中に置いた TEMPO と RESOLUTION は `MSS_ERR_FORMAT` で拒否します。
   PLAY_BLOCK の入れ子は 8 段まで、展開後のイベントは 2^20 個までで、超えた列は `MSS_ERR_FORMAT` または `MSS_ERR_NOMEM` で拒否します。
-- ドラム（チャンネル 10、GM のキー 35〜81）。このプロジェクトが合成したサンプルを、24 kHz（低域だけのキーは 12 kHz）の 4 ビット ADPCM にして持ちます（`tools/gen_default_drums.py`、`tools/pack_drum_pcm.py`。データは約 259 KiB）。16 フレームのブロックで描画し、クローズドとペダルのハイハットはオープンを止めます。
+- ドラム（チャンネル 10、GM のキー 35〜81）。このプロジェクトが合成したサンプルを、24 kHz（低域だけのキーは 12 kHz）の 4 ビット ADPCM にして持ちます（`tools/gen_default_drums.py`、`tools/pack_drum_pcm.py`。データは約 279 KiB）。16 フレームのブロックで描画し、クローズドとペダルのハイハットはオープンを止めます。
 - SMAF（.mmf）のローダ。Handy Phone Standard（Format 0）と Mobile Standard（Format 1 の Huffman、Format 2）の Score Track を読み、Start Point と Stop Point を反映します。
 - ホストで SMF を WAV にする `mss2wav` と、1 フレームあたりの処理時間を測る `mss_bench`。
 
@@ -116,7 +116,7 @@ SOURCES += $(MSS_SOURCES)
 | `cmake/` | `mss.mk` から一覧を読む関数と、一覧を確かめるテスト |
 | `src/` | 実装 |
 | `tests/` | ホストで動くテスト |
-| `tools/` | WAV 出力（`mss2wav.c`）、処理時間の測定（`mss_bench.c`）、表の生成（`gen_tables.py`、`gen_drum_table.py`）、埋め込み音色の実験用 .mmf（`gen_voice_probe.py`）、GM 音色の当てはめ用 .mmf（`gen_gm_probe.py`）、波形表の当てはめ（`refit_waves.py`）、ドラムのプローブ（`gen_drum_probe.py`、`gen_drum_mtr5_probe.py`）、.mmf のパート分離（`split_smaf_parts.py`）、ドラムの当てはめ（`fit_drums.py`。`fit_drum_trim.py` はキーごとの音量、`pack_drum_pcm.py` は PCM ドラムの変換。`--hiw` で高域の重みを変える、`drum_fit_lib.c`。`drum_band_compare.py` と `drum_lts_compare.py` は帯域ごとの差を比べる）、当てはめ（`slice_gm_probe.py`、`fit_voices.py`） |
+| `tools/` | WAV 出力（`mss2wav.c`）、処理時間の測定（`mss_bench.c`）、表の生成（`gen_tables.py`、`gen_drum_table.py`）、埋め込み音色の実験用 .mmf（`gen_voice_probe.py`）、GM 音色の当てはめ用 .mmf（`gen_gm_probe.py`）、波形表の当てはめ（`refit_waves.py`）、ドラムの検査（`audit_drums.py`、範囲は `drum_spec.py`、測定は `measure_drums.py`）、ドラムのプローブ（`gen_drum_probe.py`、`gen_drum_mtr5_probe.py`）、.mmf のパート分離（`split_smaf_parts.py`）、ドラムの当てはめ（`fit_drums.py`。`fit_drum_trim.py` はキーごとの音量、`pack_drum_pcm.py` は PCM ドラムの変換。`--hiw` で高域の重みを変える、`drum_fit_lib.c`。`drum_band_compare.py` と `drum_lts_compare.py` は帯域ごとの差を比べる）、当てはめ（`slice_gm_probe.py`、`fit_voices.py`） |
 | `examples/` | 配布用の .mmf（`canon-ringtone.mmf`、`canon-synthpop.mmf`、`canon-lofi.mmf`、`canon-game.mmf`、`canon-rock.mmf`。`tools/gen_canon_ringtone.py`、`tools/gen_canon_synthpop.py`、`tools/gen_canon_lofi.py`、`tools/gen_canon_game.py`、`tools/gen_canon_rock.py` の出力） |
 | `docs/voice-format.md` | FM 音色の型、シリアル化形式、音色バンク、SMAF に埋め込まれた音色 |
 | `docs/provenance.md` | 各ファイルの入力の記録 |

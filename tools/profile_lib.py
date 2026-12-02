@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 """Writes a profile blob (include/mss/mss.h, mss_profile_parse) from its parts."""
+import os
 import re
 import struct
 
@@ -60,3 +61,11 @@ def c_array(text, name):
                 break
         j += 1
     return [int(x) for x in re.findall(r"-?\d+", text[i:j])]
+
+
+def read_drum_inc(directory):
+    """(rate_hz, idx, pcm) from the drum_pcm_{rate,idx,data}.inc that tools/pack_drum_pcm.py writes, as write_blob takes them."""
+    def numbers(name):
+        text = re.sub(r"/\*.*?\*/", "", open(os.path.join(directory, name)).read(), flags=re.S)
+        return [int(x, 0) for x in re.findall(r"0x[0-9a-fA-F]+|\b\d+\b", text)]
+    return numbers("drum_pcm_rate.inc"), numbers("drum_pcm_idx.inc"), bytes(numbers("drum_pcm_data.inc"))

@@ -3,7 +3,8 @@
 """Writes src/profile_default.c: the tables of the profile that is compiled into the library.
 
 usage: gen_default_profile.py                       writes src/profile_default.c
-       gen_default_profile.py --blob OUT [BANK]     writes the same profile as a block for mss_profile_parse
+       gen_default_profile.py --blob OUT [BANK] [--drums DIR]   writes the same profile as a block for mss_profile_parse
+                                                    (DIR: the drum_pcm_*.inc of another bank, instead of the built-in drums)
 
 Everything here is a design choice of this project, written down as formulas. Nothing is measured
 from another device and nothing is copied from another table.
@@ -97,7 +98,7 @@ def am_rows():
     return [[min(32768, round(32768 * 10 ** (-peak_db * p / 32 / 20))) for p in range(33)] for peak_db in (0.0, 1.5, 3.0, 6.0, 12.0)]
 
 
-DRUM_GAIN = 12288  # 3 times: the drum samples peak near full scale and are short, so they sit below the FM voices without it
+DRUM_GAIN = 28672  # 7 times: the drum samples peak near full scale and are short, so they sit below the FM voices without it
 LFO = [round(h * 256) for h in (1, 2, 4, 7)]
 DT = [round((2 ** (c / 1200) - 1) * (1 << 20)) for c in (0, 2, 4, 8)]
 
@@ -177,7 +178,11 @@ def main():
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "--blob":
         import profile_lib
-        bank = open(sys.argv[3], "rb").read() if len(sys.argv) > 3 else b""
-        print(sys.argv[2], profile_lib.write_blob(sys.argv[2], gm_bank=bank, **tables()), "bytes")
+        bank = open(sys.argv[3], "rb").read() if len(sys.argv) > 3 and not sys.argv[3].startswith("--") else b""
+        extra = {}
+        if "--drums" in sys.argv:   # the drum samples of another bank (the .inc files of tools/pack_drum_pcm.py)
+            rate, idx, pcm = profile_lib.read_drum_inc(sys.argv[sys.argv.index("--drums") + 1])
+            extra = dict(drum_rate_hz=rate, drum_idx=idx, drum_pcm=pcm)
+        print(sys.argv[2], profile_lib.write_blob(sys.argv[2], gm_bank=bank, **extra, **tables()), "bytes")
     else:
         main()
