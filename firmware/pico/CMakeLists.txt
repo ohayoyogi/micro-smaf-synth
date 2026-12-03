@@ -28,9 +28,12 @@ add_custom_command(
     DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/embed.cmake ${MSS_SONGS}
     VERBATIM)
 
-add_library(mss STATIC
-    ${MSS_ROOT}/src/mss.c ${MSS_ROOT}/src/engine.c ${MSS_ROOT}/src/smf.c
-    ${MSS_ROOT}/src/smaf.c ${MSS_ROOT}/src/tables.c ${MSS_ROOT}/src/drum.c ${MSS_ROOT}/src/profile_default.c ${MSS_ROOT}/src/gm_bank.c ${MSS_ROOT}/src/embedded.c ${MSS_ROOT}/src/voice.c ${MSS_ROOT}/src/pcm.c ${MSS_ROOT}/src/tone.c ${MSS_ROOT}/src/profile.c)
+include(${MSS_ROOT}/cmake/mss_sources.cmake)
+mss_read_source_names(${MSS_ROOT} MSS_SOURCE_NAMES)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${MSS_ROOT}/mss.mk)
+list(TRANSFORM MSS_SOURCE_NAMES PREPEND ${MSS_ROOT}/src/ OUTPUT_VARIABLE MSS_SOURCES)
+
+add_library(mss STATIC ${MSS_SOURCES})
 target_include_directories(mss PUBLIC ${MSS_ROOT}/include)
 target_compile_options(mss PRIVATE -O2 -Wall -Wextra)
 if(MSS_RAM STREQUAL "data" OR MSS_RAM STREQUAL "all")

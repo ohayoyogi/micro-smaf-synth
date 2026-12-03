@@ -86,14 +86,19 @@ typedef struct {
 #define DRUM_FIRST_KEY 35
 #define DRUM_KEYS 47
 
+/* Yamaha 4-bit ADPCM decoder and linear-interpolation resampler state (drums and PCM Audio Track). */
+typedef struct {
+    const uint8_t *data;
+    uint32_t nibbles, pos, ph, inc; /* nibbles, next nibble, phase and step in Q16 source samples */
+    int32_t x, step, prev, cur;
+} adpcm_stream;
+
 /* One percussion hit: a sampled wave being decoded and played. */
 typedef struct {
     uint32_t n, end_n, ramp_n, choke_at; /* frames since the start, the end, a 2 ms fade, the choke */
     uint32_t vel_gain; /* Q15 */
     uint8_t active, key, choked;
-    const uint8_t *pd; /* its 4-bit ADPCM */
-    uint32_t pnib, ppos, pph, pinc; /* nibbles, next nibble, phase and step in Q16 source samples */
-    int32_t px, pstep, pprev, pcur;
+    adpcm_stream adpcm;
 } drum_voice;
 
 #define MSS_PCM_VOICES 4
@@ -107,9 +112,7 @@ typedef struct {
 } pcm_wave;
 
 typedef struct {
-    const uint8_t *data;
-    uint32_t nibbles, pos, ph, inc;
-    int32_t x, step, prev, cur;
+    adpcm_stream adpcm;
     uint8_t active, vol, expr, pan;
     int32_t gl, gr; /* Q15 */
 } pcm_voice;
@@ -182,7 +185,8 @@ static inline int32_t mul_shr15(int32_t x, int32_t g)
     return (x >> 15) * g + (((x & 0x7FFF) * g) >> 15);
 }
 
-extern const int16_t mss_sine_full[1024];
+extern const uint16_t mss_pan_gain[128];
+extern const uint16_t mss_adpcm_step_adj[8];
 extern const uint32_t mss_note_hz_q8[128];
 extern const int16_t mss_wave[32][512];
 extern const uint16_t mss_tl_gain[64];
@@ -212,10 +216,65 @@ extern const uint8_t mss_tune_pm_shift;
 extern const uint8_t mss_tune_fb_shift;
 extern const uint8_t mss_tune_held_note;
 
-/* A full-scale sine from a 32-bit phase, in Q15. */
-static inline int mss_sine(uint32_t phase)
+/* Left and right gains (Q15) for a pan position: constant power, 0 dB at the centre and +3 dB on the near side at the edges. */
+static inline void mss_pan_gains(int pan, int32_t *gl, int32_t *gr)
 {
-    return mss_sine_full[phase >> 22];
+    pan &= 127;
+    *gl = mss_pan_gain[127 - pan];
+    *gr = mss_pan_gain[pan];
+}
+
+static inline void adpcm_init(adpcm_stream *a, const uint8_t *data, uint32_t nibbles, uint32_t inc)
+{
+    a->data = data;
+    a->nibbles = nibbles;
+    a->pos = 0;
+    a->ph = 65536u;
+    a->inc = inc;
+    a->x = 0;
+    a->step = 127;
+    a->prev = 0;
+    a->cur = 0;
+}
+
+/* Advances one output frame of a Yamaha 4-bit ADPCM stream with linear interpolation.
+ * Returns 1 and writes the sample to *out, or returns 0 once the stream has faded to silence past its end. */
+static inline int adpcm_step(adpcm_stream *a, int32_t *out)
+{
+    while (a->ph >= 65536u) {
+        a->ph -= 65536u;
+        a->prev = a->cur;
+        if (a->pos < a->nibbles) {
+            uint32_t i = a->pos++;
+            int nib = (a->data[i >> 1] >> ((i & 1u) ? 4 : 0)) & 15;
+            int mag = nib & 7;
+            int32_t diff = ((2 * mag + 1) * a->step) >> 3;
+
+            a->x += (nib & 8) ? -diff : diff;
+            if (a->x > 32767) {
+                a->x = 32767;
+            } else if (a->x < -32768) {
+                a->x = -32768;
+            }
+            a->step = (a->step * mss_adpcm_step_adj[mag]) >> 8;
+            if (a->step < 127) {
+                a->step = 127;
+            } else if (a->step > 24576) {
+                a->step = 24576;
+            }
+            a->cur = a->x;
+        } else {
+            a->cur = 0; /* one more step back to silence, then stop */
+            if (a->pos > a->nibbles) {
+                *out = 0;
+                return 0;
+            }
+            ++a->pos;
+        }
+    }
+    *out = a->prev + (((a->cur - a->prev) * (int32_t)(a->ph >> 2)) >> 14);
+    a->ph += a->inc;
+    return 1;
 }
 
 uint16_t mss_coef_q15(uint32_t block_us, uint32_t tau);

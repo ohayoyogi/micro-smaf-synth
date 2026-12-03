@@ -430,7 +430,7 @@ def fundamental_db(m, p):
     x = m.render(p, secs=0.7)[int(0.05 * RATE):int(0.6 * RATE)]
     sp = np.abs(np.fft.rfft(x * np.hanning(len(x)))) ** 2
     f = np.fft.rfftfreq(len(x), 1 / RATE)
-    f0 = 440.0 * 2 ** (-9 / 12.0) * 0.9994
+    f0 = 440.0 * 2 ** (-9 / 12.0)
     e = [sp[(f > k * f0 * 0.97) & (f < k * f0 * 1.03)].sum() + 1e-9 for k in range(1, 11) if k * f0 < RATE / 2 * 0.95]
     return float(10 * np.log10(e[0] / max(e)))
 

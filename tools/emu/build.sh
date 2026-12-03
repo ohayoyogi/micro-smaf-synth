@@ -16,11 +16,19 @@ esac
 def=; [ -n "$STRESS" ] && def=-DSTRESS
 [ -n "$RATE" ] && def="$def -DRATE=$RATE"
 [ -n "$CHANNELS" ] && def="$def -DCHANNELS=$CHANNELS"
+mss_names=$(sed -n 's/^MSS_SOURCE_NAMES[[:space:]]*:=[[:space:]]*//p' "$root/mss.mk")
+if [ -z "$mss_names" ]; then
+    echo "mss.mk: MSS_SOURCE_NAMES not found" >&2
+    exit 1
+fi
+set --
+for f in $mss_names; do
+    set -- "$@" "$root/src/$f"
+done
 arm-none-eabi-gcc $arch -mthumb -O2 -ffreestanding -fno-builtin-memcpy -fno-builtin-memset \
     -ffunction-sections -fdata-sections $def $EXTRA -Wall -Wextra -std=gnu11 \
     -I"$root/include" -I"$root/firmware/pico" \
-    "$root"/src/mss.c "$root"/src/engine.c "$root"/src/smf.c "$root"/src/smaf.c \
-    "$root"/src/tables.c "$root"/src/drum.c "$root"/src/profile_default.c "$root"/src/gm_bank.c "$root"/src/embedded.c "$root"/src/voice.c "$root"/src/pcm.c "$root"/src/tone.c "$root"/src/profile.c "$here"/harness.c "$out/songs.c" \
+    "$@" "$here"/harness.c "$out/songs.c" \
     -nostdlib -T "$here/link.ld" -Wl,--gc-sections -Wl,-Map="$out/map.txt" -o "$out/harness.elf" -lgcc
 arm-none-eabi-objcopy -O binary -j .text "$out/harness.elf" "$out/flash.bin"
 arm-none-eabi-nm -n "$out/harness.elf" > "$out/symbols.txt"
