@@ -67,9 +67,9 @@ static uint16_t channel_gain(const channel *c)
     return (uint16_t)(g > 32767u ? 32767u : g);
 }
 
-#define OLD_FMT_MASTER_DEFAULT 100 /* the master volume of a file in the MTR chunk 5 class until its Exclusive arrives: unity */
+#define OLD_FMT_MASTER_DEFAULT 48 /* the master volume of a file in the MTR chunk 5 class until its Exclusive arrives: 0.23 of the gain at 100 */
 
-/* A file in the MTR chunk 5 class scales the FM voices and the drums by the square of its master volume, 100 being unity. */
+/* A file in the MTR chunk 5 class scales the FM voices by the square of its master volume, 100 being unity. */
 uint32_t engine_fm_master_gain(const struct mss_synth *s)
 {
     uint32_t m;
@@ -81,12 +81,16 @@ uint32_t engine_fm_master_gain(const struct mss_synth *s)
     return (m * m * 4096u + 5000u) / 10000u;
 }
 
-/* Velocity gain of a drum hit in the MTR chunk 5 class, Q15: the velocity curve times the master volume factor. */
+/*
+ * Velocity gain of a drum hit in the MTR chunk 5 class, Q15. The drums do not follow the value of the master volume:
+ * once its Exclusive has arrived (64, 100 or 127 alike) they play at 0.385 of the level of the other classes, and
+ * before it at half of that (0.193).
+ */
 uint32_t engine_drum_vel_gain(const struct mss_synth *s, int vel)
 {
-    uint32_t m = s->master_set ? s->master_v : OLD_FMT_MASTER_DEFAULT;
+    uint32_t scale = s->master_set ? 385u : 193u;
 
-    return (uint32_t)(((uint64_t)s->prof->drum_vel_gain[vel & 127] * m * m) / 10000u);
+    return (uint32_t)(((uint64_t)s->prof->drum_vel_gain[vel & 127] * scale) / 1000u);
 }
 
 void engine_reset_channels(struct mss_synth *s)

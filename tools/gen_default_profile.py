@@ -98,7 +98,7 @@ def am_rows():
     return [[min(32768, round(32768 * 10 ** (-peak_db * p / 32 / 20))) for p in range(33)] for peak_db in (0.0, 1.5, 3.0, 6.0, 12.0)]
 
 
-DRUM_GAIN = 28672  # 7 times: the drum samples peak near full scale and are short, so they sit below the FM voices without it
+DRUM_GAIN = 16384  # 4 times: the drum samples peak near full scale and are short, so they sit below the FM voices without it
 LFO = [round(h * 256) for h in (1, 2, 4, 7)]
 DT = [round((2 ** (c / 1200) - 1) * (1 << 20)) for c in (0, 2, 4, 8)]
 

@@ -21,7 +21,7 @@ Design principles
   * Punch before loudness.  A hit keeps its transient: ab_db (0-10 ms over 30-100 ms) has a floor per instrument.
     A limiter or a raised tail that buys loudness by squashing the attack fails here (a hit with its transient
     has 6-14 dB, a squashed tom ~0-2 dB).
-  * Levels are judged as heard: lk_db is the K-weighted RMS of 0-100 ms, and the relations of the kit use it.  An
+  * Levels are judged as heard, at the default drum gain of the library (4 times): lk_db is the K-weighted RMS of 0-100 ms, and the relations of the kit use it.  An
     unweighted RMS would count a long sub-bass tail as loud and a short transient (the snare) as quiet.  hp_db (150 Hz
     high-pass) stands for a small speaker: the bass drum must not vanish there.
   * Each instrument is judged on what the listener hears: onset (attack_ms, ab_db), pitch (f_early, f_late,
@@ -80,7 +80,7 @@ SPEC = {
              "A firm beater knock with some punch around 100 Hz, followed by a round low thump settling near 55 Hz "
              "(A1) that rings for about a fifth of a second; no buzz, no flat top, and still heard on a small speaker.",
              f0=50,
-             lk_db=(72, 80), ab_db=(6.0, None), attack_ms=(None, 4), t20=(120, 280), t40=(200, 550),
+             lk_db=(67, 75), ab_db=(6.0, None), attack_ms=(None, 4), t20=(120, 280), t40=(200, 550),
              f_early=(45, 110), f_late=(53, 58.5), glide=(0.95, 1.9),
              cen_a=(55, 400), band_a_2000=(-36, -14), band_a_60=(-6, 0), band_a_120=(-9, 0)),
     37: _key("Side Stick", 2, "A short dry wooden click of the stick on the rim.",
@@ -89,7 +89,7 @@ SPEC = {
              "A sharp broadband crack with a short tonal body near 200 Hz, then the snare wires hissing out in "
              "about 0.2 s.",
              f0=200,
-             lk_db=(73, 82), ab_db=(8.0, None), attack_ms=(None, 4), t20=(90, 300), t40=(180, 600),
+             lk_db=(68, 77), ab_db=(8.0, None), attack_ms=(None, 4), t20=(90, 300), t40=(180, 600),
              f_early=(170, 260), cen_a=(700, 3500), cen_b=(1500, 7000), band_a_2000=(-15, -3), band_a_120=(-10, 0),
              hf=(0.08, 0.6), noisy=(0.25, None)),
     39: _key("Hand Clap", 2, "A dense burst of claps, mid-high, about 0.1 s.",
