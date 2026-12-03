@@ -531,6 +531,133 @@ static void test_pitch_bend(void)
     CHECK(c >= 390 && c <= 394);
     c = bend_crossings(12, 0x3FFF); /* RPN 0 sets a range of an octave: 879.8 Hz */
     CHECK(c >= 877 && c <= 882);
+
+    /* Setting CC 38 (cents) before CC 6 = 24 must still clamp bend_range to 2400 cents (1760 Hz). */
+    {
+        static int16_t x[RATE];
+        static buf b;
+        mss_synth *s = make();
+        mss_patch p;
+        size_t t;
+        int crossings = 0;
+
+        memset(&p, 0, sizeof p);
+        p.n_ops = 2;
+        p.alg = 1;
+        p.op[0] = (mss_op){.multi = 1, .ar = 15, .rr = 8};
+        p.op[1] = (mss_op){.multi = 1, .ar = 15, .rr = 8, .wave = 23};
+        CHECK(mss_set_patch(s, 0, 80, &p, sizeof p) == MSS_OK);
+        header(&b, 0, 1, 480);
+        t = track_begin(&b);
+        tempo(&b, 0, 500000);
+        vlq(&b, 0); b8(&b, 0xC0); b8(&b, 80);
+        vlq(&b, 0); b8(&b, 0xB0); b8(&b, 101); b8(&b, 0);
+        vlq(&b, 0); b8(&b, 0xB0); b8(&b, 100); b8(&b, 0);
+        vlq(&b, 0); b8(&b, 0xB0); b8(&b, 38); b8(&b, 50);
+        vlq(&b, 0); b8(&b, 0xB0); b8(&b, 6); b8(&b, 24);
+        vlq(&b, 0); b8(&b, 0xE0); b8(&b, 127); b8(&b, 127);
+        note(&b, 0, 1, 0, 69, 100);
+        note(&b, 960, 0, 0, 69, 0);
+        track_end(&b, t, 0);
+        CHECK(mss_load_midi(s, b.d, b.n) == MSS_OK);
+        CHECK(mss_start(s, 1) == MSS_OK);
+        mss_render(s, x, RATE);
+        for (int i = 1; i < RATE; ++i) {
+            if (x[i - 1] < 0 && x[i] >= 0) {
+                ++crossings;
+            }
+        }
+        CHECK(crossings >= 1754 && crossings <= 1766);
+    }
+}
+
+static void test_reload_and_rewind_resets_state(void)
+{
+    static int16_t ref[RATE / 4], got[RATE / 4];
+    buf a, b;
+    mss_synth *s;
+    size_t t;
+
+    /* Song B: single note at tick 0 using default channel state (volume 100, program 0, no bend). */
+    one_note(&b, 500000, 0);
+    s = make();
+    CHECK(mss_load_midi(s, b.d, b.n) == MSS_OK);
+    CHECK(mss_start(s, 1) == MSS_OK);
+    mss_render(s, ref, RATE / 4);
+    CHECK(peak_of(ref, RATE / 4) > 1000);
+
+    /* Case 1: Song A mutates channel 0 (volume 0, pitch bend max, program 40), stops mid-way, then Song B loads. */
+    header(&a, 0, 1, 480);
+    t = track_begin(&a);
+    tempo(&a, 0, 500000);
+    vlq(&a, 0); b8(&a, 0xC0); b8(&a, 40);
+    vlq(&a, 0); b8(&a, 0xB0); b8(&a, 7); b8(&a, 0);
+    vlq(&a, 0); b8(&a, 0xE0); b8(&a, 127); b8(&a, 127);
+    note(&a, 0, 1, 0, 60, 100);
+    note(&a, 960, 0, 0, 60, 0);
+    track_end(&a, t, 0);
+
+    s = make();
+    CHECK(mss_load_midi(s, a.d, a.n) == MSS_OK);
+    CHECK(mss_start(s, 1) == MSS_OK);
+    render_ms(s, 200);
+    CHECK(mss_position_ms(s) >= 180);
+    CHECK(mss_stop(s) == MSS_OK);
+    render_ms(s, 20);
+    CHECK(mss_load_midi(s, b.d, b.n) == MSS_OK);
+    CHECK(mss_position_ms(s) == 0);
+    CHECK(mss_start(s, 1) == MSS_OK);
+    mss_render(s, got, RATE / 4);
+    CHECK(memcmp(ref, got, sizeof ref) == 0);
+
+    /* Case 2: Short Song A finishes (fewer events), then longer Song B loads with more events. */
+    header(&a, 0, 1, 480);
+    t = track_begin(&a);
+    tempo(&a, 0, 500000);
+    vlq(&a, 0); b8(&a, 0xB0); b8(&a, 7); b8(&a, 0);
+    track_end(&a, t, 48); /* 50 ms, 2 events (EV_CC + EV_END) */
+
+    header(&b, 0, 1, 480);
+    t = track_begin(&b);
+    tempo(&b, 0, 500000);
+    note(&b, 0, 1, 0, 60, 100);
+    note(&b, 240, 0, 0, 60, 0);
+    note(&b, 0, 1, 0, 64, 100);
+    note(&b, 240, 0, 0, 64, 0);
+    track_end(&b, t, 0); /* 5 events */
+
+    s = make();
+    CHECK(mss_load_midi(s, b.d, b.n) == MSS_OK);
+    CHECK(mss_start(s, 1) == MSS_OK);
+    mss_render(s, ref, RATE / 4);
+
+    s = make();
+    CHECK(mss_load_midi(s, a.d, a.n) == MSS_OK);
+    CHECK(mss_start(s, 1) == MSS_OK);
+    render_ms(s, 100);
+    CHECK(mss_finished(s) == 1);
+    CHECK(mss_load_midi(s, b.d, b.n) == MSS_OK);
+    CHECK(mss_position_ms(s) == 0);
+    CHECK(mss_start(s, 1) == MSS_OK);
+    mss_render(s, got, RATE / 4);
+    CHECK(memcmp(ref, got, sizeof ref) == 0);
+
+    /* Case 3: mss_rewind() resets channel state (volume changed mid-clip returns to default 100). */
+    header(&a, 0, 1, 480);
+    t = track_begin(&a);
+    tempo(&a, 0, 500000);
+    note(&a, 0, 1, 0, 60, 100);
+    note(&a, 120, 0, 0, 60, 0);
+    vlq(&a, 0); b8(&a, 0xB0); b8(&a, 7); b8(&a, 0); /* silence channel 0 at 125 ms */
+    track_end(&a, t, 360);
+
+    s = make();
+    CHECK(mss_load_midi(s, a.d, a.n) == MSS_OK);
+    CHECK(mss_start(s, 1) == MSS_OK);
+    CHECK(render_ms(s, 100) > 1000);
+    render_ms(s, 100); /* past CC 7 = 0 */
+    CHECK(mss_rewind(s) == MSS_OK);
+    CHECK(render_ms(s, 100) > 1000); /* channel volume reset to 100 */
 }
 
 static void pan_peaks(int pan, int *l, int *r)
@@ -660,6 +787,7 @@ int main(void)
     test_play_tone();
     test_pitch();
     test_pitch_bend();
+    test_reload_and_rewind_resets_state();
     test_pan();
     test_volume();
     test_stereo_duplicates();

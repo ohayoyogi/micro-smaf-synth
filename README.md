@@ -47,7 +47,7 @@ build/mss2wav [--rate HZ] [--voices N] [--stereo] [--profile FILE.mspf] in.mid|i
 | **再生制御・出力保護** | 開始・停止・巻き戻し・回数指定／無限ループ（継ぎ目の端数時刻を引き継ぎ、チャンネル状態を初期化）、声奪い（解放済み・静かな声から優先）、フィードフォワードリミッタ（ピーク 32000 超過を抑え、時定数約 140 ms で復帰） |
 | **プロファイル差し替え** | 波形・エンベロープ・音色バンク・ドラムサンプル・各種調整値を `mss_profile`（またはバイナリ `MSPF`）として実行時に差し替え可能 |
 
-現在のビルドで `mss_caps()` は `MSS_CAP_MIDI | MSS_CAP_SMAF | MSS_CAP_TONE_SEQ | MSS_CAP_PATCH` を返します。
+現在のビルドで `mss_caps()` は `MSS_CAP_MIDI | MSS_CAP_SMAF | MSS_CAP_TONE_SEQ | MSS_CAP_PATCH | MSS_CAP_PITCH_BEND` を返します。
 
 ### 主な制限事項
 

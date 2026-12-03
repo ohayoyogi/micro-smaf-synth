@@ -11,7 +11,7 @@ static size_t align8(size_t n)
 
 uint32_t mss_caps(void)
 {
-    return MSS_CAP_MIDI | MSS_CAP_SMAF | MSS_CAP_TONE_SEQ | MSS_CAP_PATCH;
+    return MSS_CAP_MIDI | MSS_CAP_SMAF | MSS_CAP_TONE_SEQ | MSS_CAP_PATCH | MSS_CAP_PITCH_BEND;
 }
 
 static int cfg_valid(const mss_config *c)
@@ -195,9 +195,33 @@ int mss_finished(const mss_synth *s)
     return s != NULL && atomic_load_explicit(&s->finished, memory_order_acquire);
 }
 
+void mss_reset_clip(struct mss_synth *s)
+{
+    s->old_fmt = 0;
+    s->nevents = 0;
+    s->end_frame = 0;
+    s->loaded = 0;
+    s->playing = 0;
+    s->cursor = 0;
+    s->frame = 0;
+    s->blk_pos = MSS_BLOCK;
+    atomic_store_explicit(&s->position_frames, 0, memory_order_relaxed);
+    for (int i = 0; i < s->nvoices; ++i) {
+        if (s->voices[i].ch != MSS_TONE_CH) {
+            s->voices[i].active = 0;
+        }
+    }
+    drum_reset(s);
+    emb_reset(s);
+    pcm_reset(s);
+    engine_reset_channels(s);
+}
+
 static void rewind_clip(mss_synth *s)
 {
     engine_release_all(s);
+    pcm_stop(s);
+    engine_reset_channels(s);
     s->cursor = 0;
     s->frame = 0;
     atomic_store_explicit(&s->position_frames, 0, memory_order_relaxed);

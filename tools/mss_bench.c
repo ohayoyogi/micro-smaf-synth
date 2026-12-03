@@ -1,10 +1,11 @@
 /* SPDX-License-Identifier: MIT */
-/* Host timing of the render path: renders a Standard MIDI File repeatedly and reports the cost. */
+/* Host timing of the render path: renders a Standard MIDI File or a SMAF file repeatedly and reports the cost. */
 #define _POSIX_C_SOURCE 200809L
 #include "mss/mss.h"
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <time.h>
 
 static double now_s(void)
@@ -30,7 +31,7 @@ int main(int argc, char **argv)
     uint64_t frames = 0;
 
     if (argc < 2) {
-        fprintf(stderr, "usage: %s in.mid [reps]\n", argv[0]);
+        fprintf(stderr, "usage: %s in.mid|in.mmf [reps]\n", argv[0]);
         return 2;
     }
     if (argc > 2) {
@@ -50,13 +51,17 @@ int main(int argc, char **argv)
     }
     fclose(f);
     mss_memory_needed(&cfg, &fast_n, &bulk_n);
-    bulk_n += 4u << 20;
+    bulk_n = (bulk_n + (4u << 20) + 7u) & ~(size_t)7u;
     fast_n = (fast_n + 7u) & ~(size_t)7u;
     fast = aligned_alloc(8, fast_n);
     bulk = aligned_alloc(8, bulk_n);
     s = mss_create(&cfg, fast, fast_n, bulk, bulk_n);
-    if (!s || mss_load_midi(s, data, (size_t)n) != MSS_OK) {
+    if (!s || (n >= 4 && !memcmp(data, "MMMD", 4) ? mss_load_smaf(s, data, (size_t)n)
+                                                  : mss_load_midi(s, data, (size_t)n)) != MSS_OK) {
         fprintf(stderr, "load failed\n");
+        free(data);
+        free(fast);
+        free(bulk);
         return 1;
     }
     for (int r = 0; r < reps; ++r) {
@@ -86,5 +91,8 @@ int main(int argc, char **argv)
     printf("%s: %.1f ns/frame, %.2f%% of real time at %d Hz, worst 256-frame block %.2f%%\n", argv[1],
            best * 1e9 / (double)frames, 100.0 * best * cfg.rate_hz / (double)frames, cfg.rate_hz,
            100.0 * load_worst * cfg.rate_hz / 256.0);
+    free(data);
+    free(fast);
+    free(bulk);
     return 0;
 }

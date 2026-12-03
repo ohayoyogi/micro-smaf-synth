@@ -329,6 +329,20 @@ static void test_render(void)
         ++spins;
     }
     CHECK(spins >= 20 && spins <= 24);
+
+    /* loading a second tone sequence after stopping the first mid-way resets position and channel state */
+    s = make();
+    LOAD(s, VER, 1, VOL, 0, 69, 32);
+    CHECK(mss_start(s, 1) == MSS_OK);
+    mss_render(s, a, RATE / 4);
+    CHECK(mss_position_ms(s) >= 200);
+    CHECK(mss_stop(s) == MSS_OK);
+    mss_render(s, a, 64);
+    LOAD(s, VER, 1, 69, 16);
+    CHECK(mss_position_ms(s) == 0);
+    CHECK(mss_start(s, 1) == MSS_OK);
+    mss_render(s, a, RATE / 2);
+    CHECK(peak(a, RATE / 2) > 2000);
 }
 
 int main(void)

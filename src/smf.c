@@ -200,12 +200,7 @@ int smf_compile(struct mss_synth *s, const uint8_t *data, size_t len)
     const uint8_t *p, *end = data + len;
     int n = 0, r;
 
-    s->old_fmt = 0;
-    s->nevents = 0;
-    s->end_frame = 0;
-    s->loaded = 0;
-    emb_reset(s);
-    pcm_reset(s);
+    mss_reset_clip(s);
     if (len < 14 || data[0] != 'M' || data[1] != 'T' || data[2] != 'h' || data[3] != 'd' ||
         be32(data + 4) < 6) {
         return MSS_ERR_FORMAT;

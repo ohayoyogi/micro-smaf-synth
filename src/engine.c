@@ -292,14 +292,16 @@ static uint32_t op_inc(const struct mss_synth *s, const channel *c, int pitch, c
     int32_t semi = cents >= 0 ? cents / 100 : -((-cents + 99) / 100);
     int32_t rem = cents - semi * 100;
     int p = pitch + (int)semi;
-    uint64_t inc;
+    uint64_t inc, delta;
 
     p = p < 0 ? 0 : (p > 127 ? 127 : p);
     inc = ((uint64_t)s->inc_tbl[p] * mss_bend_frac[rem]) >> 15;
     inc = (inc * mul2) >> 1;
-    inc += (inc * d) >> 20;
+    delta = (inc * d) >> 20;
     if (o->dt >= 5) {
-        inc -= 2 * ((inc * d) >> 20);
+        inc -= delta;
+    } else {
+        inc += delta;
     }
     return (uint32_t)inc;
 }
@@ -383,7 +385,7 @@ static void note_on(struct mss_synth *s, int ch, int note, int vel)
     int emb = s->chan[ch].emb;
 
     if (s->chan[ch].drum_lsb != 0) {
-        for (int i = 0; i < s->nemb; ++i) {
+        for (int i = s->nemb - 1; i >= 0; --i) {
             const emb_voice *e = &s->emb[i];
 
             if (e->msb == 125 && e->lsb == s->chan[ch].drum_lsb - 1 && e->drumkey == note) {
@@ -436,7 +438,9 @@ static void control(struct mss_synth *s, int ch, int ctl, int val)
     switch (ctl) {
     case 6: /* data entry MSB: RPN 0 is the pitch-bend range in semitones */
         if (c->rpn_msb == 0 && c->rpn_lsb == 0) {
-            c->bend_range = (uint16_t)((val > 24 ? 24 : val) * 100 + c->bend_range % 100);
+            int range = (val > 24 ? 24 : val) * 100 + c->bend_range % 100;
+
+            c->bend_range = (uint16_t)(range > 2400 ? 2400 : range);
             retune(s, ch);
         }
         break;
