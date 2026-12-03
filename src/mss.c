@@ -302,7 +302,8 @@ int mss_set_profile(mss_synth *s, const mss_profile *p)
         p->sl_level == NULL || p->vel_gain == NULL || p->drum_vel_gain == NULL || p->ksl_att == NULL ||
         p->am_gain == NULL || p->ksr_span == 0 || p->pitch_q16 == 0 ||
         p->drum_pcm == NULL || p->drum_key_gain_q10 == NULL || p->drum_clip == 0 || p->drum_idx == NULL || p->drum_rate_hz == NULL ||
-        p->pm_shift < 8 || p->pm_shift > 24 || p->fb_shift < 1 || p->fb_shift > 16) {
+        p->pm_shift < 8 || p->pm_shift > 24 || p->fb_shift < 1 || p->fb_shift > 16 || p->pm_scale_q8 < 64 || p->pm_scale_q8 > 1024 ||
+        p->old_master > 127 || p->old_drum_ceiling_q15 > 32768 || (p->old_master != 0 && (p->old_drum_headroom_q8 == 0 || p->old_drum_ceiling_q15 == 0))) {
         return MSS_ERR_ARG;
     }
     s->prof = p;

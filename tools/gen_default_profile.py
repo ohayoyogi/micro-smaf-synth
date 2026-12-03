@@ -98,6 +98,10 @@ def am_rows():
     return [[min(32768, round(32768 * 10 ** (-peak_db * p / 32 / 20))) for p in range(33)] for peak_db in (0.0, 1.5, 3.0, 6.0, 12.0)]
 
 
+PM_SCALE = 256   # unity
+OLD_MASTER = 0   # 0: the old class is played by the laws of the other classes
+OLD_HEADROOM = 1024
+OLD_CEILING = 18527
 DRUM_GAIN = 16384  # 4 times: the drum samples peak near full scale and are short, so they sit below the FM voices without it
 LFO = [round(h * 256) for h in (1, 2, 4, 7)]
 DT = [round((2 ** (c / 1200) - 1) * (1 << 20)) for c in (0, 2, 4, 8)]
@@ -114,7 +118,8 @@ def tables():
         drum_vel_gain=[0] + [round(32767 * (v / 127) ** 1.5) for v in range(1, 128)],
         ksl_att=[[min(255, round(d * max(0, n - 30) / 12 / 0.75)) for n in range(128)] for d in (1.5, 3.0, 6.0)],
         am_gain=am_rows(), lfo_hz_q8=LFO, dt_q20=DT, pitch_q16=65536, emb_gain_q14=16384, output_gain_q15=32767,
-        drum_gain_q12=DRUM_GAIN, ksr_base=24, ksr_span=12)
+        drum_gain_q12=DRUM_GAIN, ksr_base=24, ksr_span=12, pm_scale_q8=PM_SCALE, old_drum_headroom_q8=OLD_HEADROOM,
+        old_drum_ceiling_q15=OLD_CEILING, old_master=OLD_MASTER)
 
 
 def emit_array(lines, decl, vals, per_line):
@@ -172,6 +177,10 @@ def main():
     lines.append("const uint8_t mss_tune_pm_shift = 19;")
     lines.append("const uint8_t mss_tune_fb_shift = 6;")
     lines.append("const uint8_t mss_tune_held_note = 0;")
+    lines.append("const uint16_t mss_tune_pm_scale_q8 = %d;" % PM_SCALE)
+    lines.append("const uint8_t mss_tune_old_master = %d;" % OLD_MASTER)
+    lines.append("const uint16_t mss_tune_old_drum_headroom_q8 = %d;" % OLD_HEADROOM)
+    lines.append("const uint16_t mss_tune_old_drum_ceiling_q15 = %d;" % OLD_CEILING)
     open("src/profile_default.c", "w").write("\n".join(lines) + "\n")
 
 

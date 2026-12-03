@@ -91,6 +91,13 @@ static size_t build(buf *b, int track, int master, int ch, int key, int vel)
     return b->n;
 }
 
+static mss_profile prof;
+static int laws = 1; /* the old class plays by the laws of its own (profile old_master) */
+
+static int pm_scale = 256;
+
+static double last_energy;
+
 static int peak_of(int track, int master, int ch, int key, int vel)
 {
     buf b;
@@ -99,8 +106,14 @@ static int peak_of(int track, int master, int ch, int key, int vel)
     mss_synth *s = mss_create(&cfg, fast_mem, sizeof fast_mem, bulk_mem, sizeof bulk_mem);
     int peak = 0;
 
+    last_energy = 0;
     build(&b, track, master, ch, key, vel);
-    if (!s || mss_load_smaf(s, b.d, b.n) != MSS_OK) {
+    prof = *mss_default_profile();
+    prof.pm_scale_q8 = (uint16_t)pm_scale;
+    if (laws) {
+        prof.old_master = 46;
+    }
+    if (!s || mss_set_profile(s, &prof) != MSS_OK || mss_load_smaf(s, b.d, b.n) != MSS_OK) {
         fprintf(stderr, "test_old_class.c: load failed (track %d)\n", track);
         ++failures;
         return 0;
@@ -113,6 +126,7 @@ static int peak_of(int track, int master, int ch, int key, int vel)
             int a = abs(out[k]);
 
             peak = a > peak ? a : peak;
+            last_energy += (double)out[k] * out[k];
         }
     }
     return peak;
@@ -147,9 +161,30 @@ int main(void)
         /* the other class keeps the profile's curve: a harder hit is louder to the end */
         CHECK(peak_of(6, 100, 9, 38, 127) > 1.3 * peak_of(6, 100, 9, 38, 100));
     }
+    /* without old_master in the profile, the old class is played like the others: v^2, the master Exclusive 07 */
+    laws = 0;
+    {
+        int a = peak_of(5, 100, 0, 60, 100), b = peak_of(5, 100, 0, 60, 50);
+
+        CHECK(NEAR(a, 4.0 * b, 0.12));
+        CHECK(NEAR(peak_of(5, 0, 0, 60, 100), a, 0.02));
+    }
+    laws = 1;
     /* before the Exclusive, the old class plays at a master of 46 (0.21 of 100) */
     CHECK(NEAR(peak_of(5, 0, 0, 60, 100), 0.2116 * peak_of(5, 100, 0, 60, 100), 0.08));
     CHECK(NEAR(peak_of(6, 0, 0, 60, 100), peak_of(6, 100, 0, 60, 100), 0.02));
+    /* the modulation depth: a scale of 256 leaves the tone as it is, a larger one changes it */
+    {
+        double base, deep;
+
+        (void)peak_of(6, 0, 0, 60, 100);
+        base = last_energy;
+        pm_scale = 512;
+        (void)peak_of(6, 0, 0, 60, 100);
+        deep = last_energy;
+        pm_scale = 256;
+        CHECK(fabs(deep / base - 1.0) > 0.01);
+    }
     if (failures) {
         fprintf(stderr, "%d failures\n", failures);
         return 1;

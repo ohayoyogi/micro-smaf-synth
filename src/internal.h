@@ -215,6 +215,10 @@ extern const uint16_t mss_drum_key_gain_q10[DRUM_KEYS];
 extern const uint8_t mss_tune_pm_shift;
 extern const uint8_t mss_tune_fb_shift;
 extern const uint8_t mss_tune_held_note;
+extern const uint16_t mss_tune_pm_scale_q8;
+extern const uint8_t mss_tune_old_master;
+extern const uint16_t mss_tune_old_drum_headroom_q8;
+extern const uint16_t mss_tune_old_drum_ceiling_q15;
 
 /* Left and right gains (Q15) for a pan position: constant power, 0 dB at the centre and +3 dB on the near side at the edges. */
 static inline void mss_pan_gains(int pan, int32_t *gl, int32_t *gr)
@@ -324,6 +328,7 @@ void mss_reset_clip(struct mss_synth *s);
 /* Appends one event to s->events: MSS_OK or MSS_ERR_NOMEM. */
 /* Q12 FM gain from the master volume: (master / 100)^2. */
 uint32_t engine_fm_master_gain(const struct mss_synth *s);
+int engine_old_laws(const struct mss_synth *s);
 uint32_t engine_drum_vel_gain(const struct mss_synth *s, int vel);
 int mss_emit(struct mss_synth *s, uint32_t frame, int type, int ch, int a, int b);
 

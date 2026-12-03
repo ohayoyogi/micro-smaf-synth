@@ -70,14 +70,22 @@ static uint16_t channel_gain(const channel *c)
 /*
  * The master volume (the Exclusive 43 79 vv 7F 00 mm, vv = 06 in the old class and 07 in the others) scales FM and
  * drums by (mm / 100)^2, so 100 leaves the level as the profile has it. Until the Exclusive has arrived the master is
- * 100, and in the old class 46.
+ * 100, and in the old class (when the profile gives it laws of its own, old_master) it is old_master.
  */
 #define MASTER_UNITY 100
-#define MASTER_DEFAULT_OLD 46
+
+/* The old class plays by laws of its own when the profile says so. */
+int engine_old_laws(const struct mss_synth *s)
+{
+    return s->old_fmt && s->prof->old_master != 0;
+}
 
 static uint32_t master_value(const struct mss_synth *s)
 {
-    return s->master_set ? s->master_v : (s->old_fmt ? MASTER_DEFAULT_OLD : MASTER_UNITY);
+    if (s->master_set) {
+        return s->master_v;
+    }
+    return engine_old_laws(s) ? s->prof->old_master : MASTER_UNITY;
 }
 
 /* Q12 FM gain from the master volume. */
@@ -91,20 +99,19 @@ uint32_t engine_fm_master_gain(const struct mss_synth *s)
 /*
  * Velocity gain of a drum hit, Q15, with the master volume in it.
  * Other classes: the velocity curve of the profile times the master factor.
- * Old class: the gain is linear in the velocity, and it saturates, so that from a velocity of about 50 (at master 100)
- * the loud samples stop growing: min(1, 4 * v * m^2), v = velocity / 127, m = master / 127, times a ceiling that is
- * 0.5654 of the profile's gain at velocity 100.
+ * Old class: the gain is linear in the velocity and saturates, min(1, headroom * v * m^2) with v = velocity / 127
+ * and m = master / 127, times a ceiling that is a fraction of the profile's gain at velocity 100.
  */
 uint32_t engine_drum_vel_gain(const struct mss_synth *s, int vel)
 {
     uint32_t m = master_value(s);
 
-    if (!s->old_fmt) {
+    if (!engine_old_laws(s)) {
         return (uint32_t)(((uint64_t)s->prof->drum_vel_gain[vel & 127] * m * m) / (MASTER_UNITY * MASTER_UNITY));
     }
     {
-        uint64_t x = ((uint64_t)4 * (uint32_t)(vel & 127) * m * m << 15) / (127ull * 127ull * 127ull);
-        uint64_t ceiling = ((uint64_t)s->prof->drum_vel_gain[100] * 18527u) >> 15;
+        uint64_t x = (((uint64_t)s->prof->old_drum_headroom_q8 * (uint32_t)(vel & 127) * m * m) << 7) / (127ull * 127ull * 127ull);
+        uint64_t ceiling = ((uint64_t)s->prof->drum_vel_gain[100] * s->prof->old_drum_ceiling_q15) >> 15;
 
         return (uint32_t)((ceiling * (x > 32768u ? 32768u : x)) >> 15);
     }
@@ -269,7 +276,7 @@ static uint16_t level_gain(const struct mss_synth *s, int level)
 {
     uint32_t g = s->prof->vel_gain[level];
 
-    return s->old_fmt ? (uint16_t)isqrt32(g << 15) : (uint16_t)g;
+    return engine_old_laws(s) ? (uint16_t)isqrt32(g << 15) : (uint16_t)g;
 }
 
 static int voice_loudness(const voice *v)
@@ -680,7 +687,7 @@ static void update_envelopes(voice *v, const mss_profile *prof)
 }
 
 /* A modulator's output (Q15) as a phase offset; the default shift of 19 makes full scale 8 pi, a multiple of 2 pi. */
-#define PM(o) ((uint32_t)(int32_t)(o) << pms)
+#define PM(o) ((uint32_t)((int32_t)(o) * pmk) << pmsh)
 /* One operator step: waveform w at (phase + offset), scaled by the block's amplitude. The phase
  * variables live in locals so that the compiler keeps them in registers for the block. */
 static inline int32_t opw(const int16_t *w, uint32_t x, int32_t a)
@@ -723,6 +730,8 @@ MSS_HOT static void render_voice(voice *v, const mss_profile *prof, int32_t *acc
     const int32_t fbm2 = p->fb2 ? (1 << p->fb2) : 0;
     const int32_t fbm = p->fb ? (1 << p->fb) : 0; /* the feedback phase is (f0 + f1) * 2^fb / 2^fb_shift of pi */
     const uint32_t pms = prof->pm_shift, fbs = prof->fb_shift;
+    const int32_t pmk = prof->pm_scale_q8;
+    const uint32_t pmsh = pms - 8u; /* pm_shift is at least 8: the Q8 scale is part of the shift */
 
     if (p->n_ops == 4) {
         a2 = ((uint32_t)v->op[2].env * v->op[2].gain) >> 15;

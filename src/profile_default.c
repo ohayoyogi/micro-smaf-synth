@@ -1208,3 +1208,7 @@ const uint8_t mss_tune_ksr_span = 12;
 const uint8_t mss_tune_pm_shift = 19;
 const uint8_t mss_tune_fb_shift = 6;
 const uint8_t mss_tune_held_note = 0;
+const uint16_t mss_tune_pm_scale_q8 = 256;
+const uint8_t mss_tune_old_master = 0;
+const uint16_t mss_tune_old_drum_headroom_q8 = 1024;
+const uint16_t mss_tune_old_drum_ceiling_q15 = 18527;

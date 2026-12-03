@@ -36,6 +36,10 @@ const mss_profile *mss_default_profile(void)
         p.pm_shift = mss_tune_pm_shift;
         p.fb_shift = mss_tune_fb_shift;
         p.held_note = mss_tune_held_note;
+        p.pm_scale_q8 = mss_tune_pm_scale_q8;
+        p.old_master = mss_tune_old_master;
+        p.old_drum_headroom_q8 = mss_tune_old_drum_headroom_q8;
+        p.old_drum_ceiling_q15 = mss_tune_old_drum_ceiling_q15;
     }
     return &p;
 }
@@ -53,14 +57,19 @@ static uint16_t le16(const uint8_t *p)
 int mss_profile_parse(const void *blob, size_t len, mss_profile *out)
 {
     const uint8_t *b = (const uint8_t *)blob;
-    uint32_t bank, pad, dpos, dlen;
+    uint32_t bank, pad, dpos, dlen, ext = 0;
 
     if (blob == NULL || out == NULL || ((uintptr_t)blob & 3u) != 0) {
         return MSS_ERR_ARG;
     }
-    if (len < MSS_PROFILE_BLOB_MIN || memcmp(b, "MSPF", 4) != 0 || b[4] != 3 || le32(b + 8) != len) {
+    if (len < MSS_PROFILE_BLOB_MIN || memcmp(b, "MSPF", 4) != 0 || (b[4] != 3 && b[4] != 4) || le32(b + 8) != len) {
         return MSS_ERR_FORMAT;
     }
+    ext = b[4] == 4 ? MSS_PROFILE_EXT : 0;
+    if (len < MSS_PROFILE_BLOB_MIN + ext) {
+        return MSS_ERR_FORMAT;
+    }
+    len -= ext; /* the drum block ends before the extension */
     bank = le32(b + 34328);
     if (bank > len - MSS_PROFILE_BLOB_MIN || b[33973] == 0 || b[33976] < 8 || b[33976] > 24 || b[33977] < 1 || b[33977] > 16 || le32(b + 33964) == 0) {
         return MSS_ERR_FORMAT;
@@ -124,5 +133,21 @@ int mss_profile_parse(const void *blob, size_t len, mss_profile *out)
         out->dt_q20[i] = le16(b + 33988 + 2 * i);
     }
     out->am_gain = (const uint16_t (*)[33])(b + 33996);
+    out->pm_scale_q8 = mss_tune_pm_scale_q8;
+    out->old_master = mss_tune_old_master;
+    out->old_drum_headroom_q8 = mss_tune_old_drum_headroom_q8;
+    out->old_drum_ceiling_q15 = mss_tune_old_drum_ceiling_q15;
+    if (ext != 0) {
+        const uint8_t *x = b + len;
+
+        out->pm_scale_q8 = le16(x);
+        out->old_drum_headroom_q8 = le16(x + 2);
+        out->old_drum_ceiling_q15 = le16(x + 4);
+        out->old_master = x[6];
+        if (out->pm_scale_q8 < 64 || out->pm_scale_q8 > 1024 || out->old_master > 127 || out->old_drum_ceiling_q15 > 32768 ||
+            (out->old_master != 0 && (out->old_drum_headroom_q8 == 0 || out->old_drum_ceiling_q15 == 0))) {
+            return MSS_ERR_FORMAT;
+        }
+    }
     return MSS_OK;
 }

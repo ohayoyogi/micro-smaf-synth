@@ -233,6 +233,25 @@ def make_all():
             p.add(f"alg{alg}-vel{vel}", alg, ops, vel=vel)
     probes.append(p)
 
+    # the feedback with the output level of the operator lowered, as a modulator and as a carrier, and a voice with a
+    # feedback modulator of 7 that feeds a square wave (the regime where a small change of the feedback law flips the tone)
+    p = Probe("fbtl", seg_ms=1200, gate_ms=800)
+    for fb in (3, 5, 6, 7):
+        for tl in (0, 6, 12, 18, 26, 32, 40):
+            p.add(f"alg1-op0-fb{fb}-tl{tl}", 1, [op(fb=fb, tl=tl), op(tl=63)])
+    for fb in (5, 6, 7):
+        for tl in (0, 12, 20, 26, 32):
+            p.add(f"alg0-mod-fb{fb}-tl{tl}-carrier-sine", 0, [op(fb=fb, tl=tl), op()])
+            p.add(f"alg0-mod-fb{fb}-tl{tl}-carrier-square", 0, [op(fb=fb, tl=tl), op(ws=6, tl=6)])
+    for note in (48, 60, 72):
+        p.add(f"alg0-mod-fb7-tl26-carrier-square-note{note}", 0, [op(fb=7, tl=26), op(ws=6, tl=6)], note=note)
+        p.add(f"alg1-op0-fb7-tl26-note{note}", 1, [op(fb=7, tl=26), op(tl=63)], note=note)
+    for ws in (0, 1, 2, 6):
+        p.add(f"alg1-op0-fb7-tl26-ws{ws}", 1, [op(fb=7, tl=26, ws=ws), op(tl=63)])
+    p.add("riser-voice-static", 0, [op(fb=7, tl=26), op(ws=6, tl=6, rr=8)], gate_ms=800)
+    p.add("riser-voice-am-lfo3", 0, [op(fb=7, tl=26), op(ws=6, tl=6, rr=8, eam=1, dam=3)], lfo=3, gate_ms=1000, seg_ms=1500)
+    probes.append(p)
+
     p = Probe("fbalg", seg_ms=1200, gate_ms=800)
     for alg in (2, 3, 4, 5, 6, 7):
         ops = lambda **kw: [op(tl=12, **kw) if k < 3 else op() for k in range(4)]

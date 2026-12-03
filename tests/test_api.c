@@ -269,6 +269,32 @@ static void test_profile_blob(void)
     mss_render(s, b, 512);
     CHECK(memcmp(a, b, sizeof a) == 0);
 
+    /* version 4: the last 12 bytes carry pm_scale_q8, the old class's drum headroom and ceiling, and its master */
+    {
+        static _Alignas(8) unsigned char v4[40100];
+        const uint16_t ext[3] = {512, 1024, 18527};
+        mss_profile q;
+
+        CHECK(p.pm_scale_q8 == 256 && p.old_master == 0);
+        memcpy(v4, blob, n);
+        v4[4] = 4;
+        memcpy(v4 + n, ext, sizeof ext);
+        memset(v4 + n + 6, 0, 6);
+        v4[n + 6] = 46;
+        total = (uint32_t)(n + 12);
+        memcpy(v4 + 8, &total, 4);
+        CHECK(mss_profile_parse(v4, n + 12, &q) == MSS_OK);
+        CHECK(q.pm_scale_q8 == 512 && q.old_drum_headroom_q8 == 1024 && q.old_drum_ceiling_q15 == 18527 && q.old_master == 46);
+        CHECK(mss_profile_parse(v4, n + 11, &q) == MSS_ERR_FORMAT);
+        v4[n] = 0; v4[n + 1] = 1;             /* pm_scale_q8 256 */
+        CHECK(mss_profile_parse(v4, n + 12, &q) == MSS_OK);
+        CHECK(q.pm_scale_q8 == 256);
+        v4[n] = 0; v4[n + 1] = 0;             /* a scale of 0 is refused */
+        CHECK(mss_profile_parse(v4, n + 12, &q) == MSS_ERR_FORMAT);
+        v4[n] = 0; v4[n + 1] = 1; v4[n + 6] = 200;   /* a master above 127 is refused */
+        CHECK(mss_profile_parse(v4, n + 12, &q) == MSS_ERR_FORMAT);
+    }
+
     /* a profile that raises the pitch changes the render */
     p.pitch_q16 = 70000;
     s = make();

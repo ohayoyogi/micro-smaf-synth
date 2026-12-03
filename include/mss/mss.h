@@ -142,6 +142,12 @@ typedef struct mss_patch {
  *   output_gain_q15 the gain of the whole mix before the limiter, Q15 (32767 is unity)
  *   drum_gain_q12  the gain of the drum samples against the FM voices, Q12 (4096 is unity)
  *   ksr_base, ksr_span  key-rate scaling adds (note - ksr_base) / ksr_span rate steps above ksr_base
+ *   pm_scale_q8    a factor on the phase offset every modulator gives, Q8 (256 is unity; 64..1024)
+ *   old_master     0: a file of the old class (Score Track number 5) is played by the same laws as the others.
+ *                  Nonzero: it is played by the laws of old_drum_* below and by a linear FM velocity, and this is its
+ *                  master volume (0..127) until its Exclusive arrives
+ *   old_drum_headroom_q8  the old class's drum gain is min(1, headroom * v * m^2), v = velocity / 127, m = master / 127; Q8 (256 is 1)
+ *   old_drum_ceiling_q15  the level that gain 1 stands for, as a fraction of the drum velocity gain at velocity 100, Q15
  */
 typedef struct mss_profile {
     const int16_t (*wave)[512];
@@ -170,6 +176,10 @@ typedef struct mss_profile {
     const uint16_t *drum_key_gain_q10; /* per key: the level of its waves before the velocity, Q10 (1024 is unity; at most 60000) */
     uint32_t drum_clip;               /* the level at which a wave saturates after its key gain, with 32768 as the full scale of the wave */
     uint8_t held_note;  /* SMAF Mobile Standard: 1 = a note-on for a key whose note has not ended is ignored; 0 = it restarts the note */
+    uint16_t pm_scale_q8;
+    uint8_t old_master;
+    uint16_t old_drum_headroom_q8;
+    uint16_t old_drum_ceiling_q15;
 } mss_profile;
 
 /* The profile compiled into the library. */
@@ -180,7 +190,7 @@ const mss_profile *mss_default_profile(void);
  * the loader does not copy the tables: the arrays point into it, so it must stay where it is,
  * at an address that is a multiple of 4, for the life of the synthesiser.
  *
- *   0       "MSPF", the version (3), three zero bytes, the length of the whole block (u32)
+ *   0       "MSPF", the version (3 or 4), three zero bytes, the length of the whole block (u32)
  *   12      wave           32 x 512 x i16
  *   32780   atk_us         32 x u32
  *   32908   dec_us         32 x u32
@@ -200,7 +210,11 @@ const mss_profile *mss_default_profile(void);
  *             key_gain 47 x u16 (drum_key_gain_q10), 2 zero bytes
  *             idx      47 x 3 x { offset u32, nibbles u32 }, as drum_idx
  *             pcm      the ADPCM bytes
+ *   Version 4 only, the last 12 bytes of the block (the drum block ends before them): pm_scale_q8 (u16),
+ *   old_drum_headroom_q8 (u16), old_drum_ceiling_q15 (u16), old_master (u8), 5 zero bytes. A version 3 block has
+ *   pm_scale_q8 256 and old_master 0.
  */
+#define MSS_PROFILE_EXT 12u
 #define MSS_PROFILE_BLOB_MIN 34336u
 #define MSS_DRUM_BLOCK_MIN 1324u
 int mss_profile_parse(const void *blob, size_t len, mss_profile *out);
