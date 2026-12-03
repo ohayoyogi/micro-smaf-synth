@@ -73,7 +73,7 @@ static size_t build(buf *b, int track, int master, int ch, int key, int vel)
     q = b->n;
     put32(b, 0);
     if (master != 0) {
-        put8(b, 0); put8(b, 0xF0); put8(b, 7); put8(b, 0x43); put8(b, 0x79); put8(b, 6);
+        put8(b, 0); put8(b, 0xF0); put8(b, 7); put8(b, 0x43); put8(b, 0x79); put8(b, track == 5 ? 6 : 7);
         put8(b, 0x7F); put8(b, 0); put8(b, master); put8(b, 0xF7);
     }
     put8(b, 0); put8(b, 0x90 | ch); put8(b, key); put8(b, vel); put8(b, 0x83); put8(b, 0x48); /* 456 ticks */
@@ -120,8 +120,8 @@ static int peak_of(int track, int master, int ch, int key, int vel)
 
 int main(void)
 {
-    /* the master volume: (master / 100)^2, for FM and for drums, in the old class */
-    for (int track = 5; track <= 5; ++track) {
+    /* the master volume: (master / 100)^2, for FM and for drums, in both classes */
+    for (int track = 5; track <= 6; ++track) {
         int fm100 = peak_of(track, 100, 0, 60, 100), fm50 = peak_of(track, 50, 0, 60, 100);
         int dr100 = peak_of(track, 100, 9, 38, 20), dr50 = peak_of(track, 50, 9, 38, 20);
 
@@ -149,6 +149,7 @@ int main(void)
     }
     /* before the Exclusive, the old class plays at a master of 46 (0.21 of 100) */
     CHECK(NEAR(peak_of(5, 0, 0, 60, 100), 0.2116 * peak_of(5, 100, 0, 60, 100), 0.08));
+    CHECK(NEAR(peak_of(6, 0, 0, 60, 100), peak_of(6, 100, 0, 60, 100), 0.02));
     if (failures) {
         fprintf(stderr, "%d failures\n", failures);
         return 1;

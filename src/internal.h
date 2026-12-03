@@ -26,7 +26,7 @@
 
 enum { EV_NOTE_OFF = 1, EV_NOTE_ON, EV_PROGRAM, EV_CC, EV_END, EV_BEND, EV_WAVE, EV_WAVE_OFF, EV_PCM_CTL, EV_MASTER };
 /* EV_BEND: a = low 7 bits, b = high 7 bits. EV_WAVE: ch = audio channel 0..3, a = wave slot + 1.
- * EV_MASTER: a = the value of the master-volume Exclusive (43 79 06 7F 00 mm). EV_WAVE_OFF: ch. EV_PCM_CTL: ch, a = controller (7 volume, 10 pan, 11 expression), b = value. */
+ * EV_MASTER: a = the value of the master-volume Exclusive (43 79 vv 7F 00 mm; vv 06 in the old class, 07 in the others). EV_WAVE_OFF: ch. EV_PCM_CTL: ch, a = controller (7 volume, 10 pan, 11 expression), b = value. */
 
 /* One compiled event. frame counts output frames from the start of the clip. */
 typedef struct mss_event {

@@ -68,19 +68,16 @@ static uint16_t channel_gain(const channel *c)
 }
 
 /*
- * The master volume of the old class (the Exclusive 43 79 06 7F 00 mm) scales FM and drums by (mm / 100)^2, so 100
- * leaves the level as the profile has it. Until the Exclusive has arrived the master is 46. The other classes do not
- * use it.
+ * The master volume (the Exclusive 43 79 vv 7F 00 mm, vv = 06 in the old class and 07 in the others) scales FM and
+ * drums by (mm / 100)^2, so 100 leaves the level as the profile has it. Until the Exclusive has arrived the master is
+ * 100, and in the old class 46.
  */
 #define MASTER_UNITY 100
 #define MASTER_DEFAULT_OLD 46
 
 static uint32_t master_value(const struct mss_synth *s)
 {
-    if (!s->old_fmt) {
-        return MASTER_UNITY;
-    }
-    return s->master_set ? s->master_v : MASTER_DEFAULT_OLD;
+    return s->master_set ? s->master_v : (s->old_fmt ? MASTER_DEFAULT_OLD : MASTER_UNITY);
 }
 
 /* Q12 FM gain from the master volume. */

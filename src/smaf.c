@@ -795,7 +795,7 @@ static int apply(ctx *c, trk *t)
         r = put(c, at, EV_PCM_CTL, e->ch, e->a, e->b);
         break;
     case R_EXCL:
-        if (e->gate == 7 && memcmp(e->x, "\x43\x79\x06\x7F\x00", 5) == 0 && e->x[6] == 0xF7) {
+        if (e->gate == 7 && memcmp(e->x, c->s->old_fmt ? "\x43\x79\x06\x7F\x00" : "\x43\x79\x07\x7F\x00", 5) == 0 && e->x[6] == 0xF7) {
             r = put(c, at, EV_MASTER, 0, e->x[5] & 127, 0);
         }
         emb_exclusive(c->s, e->x, e->gate);
