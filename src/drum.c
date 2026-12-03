@@ -76,7 +76,7 @@ void drum_note_on(struct mss_synth *s, int key, int vel)
     v->key = (uint8_t)key;
     adpcm_init(&v->adpcm, s->prof->drum_pcm + s->prof->drum_idx[key - DRUM_FIRST_KEY][layer][0], nib,
                (uint32_t)(((uint64_t)s->prof->drum_rate_hz[key - DRUM_FIRST_KEY] << 16) / rate));
-    v->vel_gain = s->old_fmt ? engine_drum_vel_gain(s, vel) : s->prof->drum_vel_gain[vel & 127];
+    v->vel_gain = engine_drum_vel_gain(s, vel);
     v->end_n = (uint32_t)(((uint64_t)nib * rate) / s->prof->drum_rate_hz[key - DRUM_FIRST_KEY]) + 2;
     v->ramp_n = rate / 500u;
     if (v->ramp_n == 0) {

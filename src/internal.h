@@ -26,7 +26,7 @@
 
 enum { EV_NOTE_OFF = 1, EV_NOTE_ON, EV_PROGRAM, EV_CC, EV_END, EV_BEND, EV_WAVE, EV_WAVE_OFF, EV_PCM_CTL, EV_MASTER };
 /* EV_BEND: a = low 7 bits, b = high 7 bits. EV_WAVE: ch = audio channel 0..3, a = wave slot + 1.
- * EV_MASTER: a = the value of the master-volume Exclusive (43 79 06 7F 00 vv). EV_WAVE_OFF: ch. EV_PCM_CTL: ch, a = controller (7 volume, 10 pan, 11 expression), b = value. */
+ * EV_MASTER: a = the value of the master-volume Exclusive (43 79 06 7F 00 mm). EV_WAVE_OFF: ch. EV_PCM_CTL: ch, a = controller (7 volume, 10 pan, 11 expression), b = value. */
 
 /* One compiled event. frame counts output frames from the start of the clip. */
 typedef struct mss_event {
@@ -322,7 +322,7 @@ int smf_compile(struct mss_synth *s, const uint8_t *data, size_t len);
 /* Resets clip events, playback cursor and channel state before compiling a new clip. */
 void mss_reset_clip(struct mss_synth *s);
 /* Appends one event to s->events: MSS_OK or MSS_ERR_NOMEM. */
-/* Q12 FM gain of the MTR chunk 5 class (unity otherwise): the square of the master volume. */
+/* Q12 FM gain from the master volume: (master / 100)^2. */
 uint32_t engine_fm_master_gain(const struct mss_synth *s);
 uint32_t engine_drum_vel_gain(const struct mss_synth *s, int vel);
 int mss_emit(struct mss_synth *s, uint32_t frame, int type, int ch, int a, int b);

@@ -67,6 +67,11 @@ if(MSS_BUILD_TESTS)
     target_compile_options(test_drum_range PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME drum_range COMMAND test_drum_range)
 
+    add_executable(test_old_class tests/test_old_class.c)
+    target_link_libraries(test_old_class PRIVATE mss m)
+    target_compile_options(test_old_class PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME old_class COMMAND test_old_class)
+
     add_executable(mutate_main tests/fuzz/mutate_main.c tests/fuzz/fuzz_load.c)
     target_link_libraries(mutate_main PRIVATE mss)
     target_compile_options(mutate_main PRIVATE -Wall -Wextra -Wpedantic)

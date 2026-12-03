@@ -67,30 +67,50 @@ static uint16_t channel_gain(const channel *c)
     return (uint16_t)(g > 32767u ? 32767u : g);
 }
 
-#define OLD_FMT_MASTER_DEFAULT 48 /* the master volume of a file in the MTR chunk 5 class until its Exclusive arrives: 0.23 of the gain at 100 */
+/*
+ * The master volume of the old class (the Exclusive 43 79 06 7F 00 mm) scales FM and drums by (mm / 100)^2, so 100
+ * leaves the level as the profile has it. Until the Exclusive has arrived the master is 46. The other classes do not
+ * use it.
+ */
+#define MASTER_UNITY 100
+#define MASTER_DEFAULT_OLD 46
 
-/* A file in the MTR chunk 5 class scales the FM voices by the square of its master volume, 100 being unity. */
+static uint32_t master_value(const struct mss_synth *s)
+{
+    if (!s->old_fmt) {
+        return MASTER_UNITY;
+    }
+    return s->master_set ? s->master_v : MASTER_DEFAULT_OLD;
+}
+
+/* Q12 FM gain from the master volume. */
 uint32_t engine_fm_master_gain(const struct mss_synth *s)
 {
-    uint32_t m;
+    uint32_t m = master_value(s);
 
-    if (!s->old_fmt) {
-        return 4096;
-    }
-    m = s->master_set ? s->master_v : OLD_FMT_MASTER_DEFAULT;
     return (m * m * 4096u + 5000u) / 10000u;
 }
 
 /*
- * Velocity gain of a drum hit in the MTR chunk 5 class, Q15. The drums do not follow the value of the master volume:
- * once its Exclusive has arrived (64, 100 or 127 alike) they play at 0.385 of the level of the other classes, and
- * before it at half of that (0.193).
+ * Velocity gain of a drum hit, Q15, with the master volume in it.
+ * Other classes: the velocity curve of the profile times the master factor.
+ * Old class: the gain is linear in the velocity, and it saturates, so that from a velocity of about 50 (at master 100)
+ * the loud samples stop growing: min(1, 4 * v * m^2), v = velocity / 127, m = master / 127, times a ceiling that is
+ * 0.5654 of the profile's gain at velocity 100.
  */
 uint32_t engine_drum_vel_gain(const struct mss_synth *s, int vel)
 {
-    uint32_t scale = s->master_set ? 385u : 193u;
+    uint32_t m = master_value(s);
 
-    return (uint32_t)(((uint64_t)s->prof->drum_vel_gain[vel & 127] * scale) / 1000u);
+    if (!s->old_fmt) {
+        return (uint32_t)(((uint64_t)s->prof->drum_vel_gain[vel & 127] * m * m) / (MASTER_UNITY * MASTER_UNITY));
+    }
+    {
+        uint64_t x = ((uint64_t)4 * (uint32_t)(vel & 127) * m * m << 15) / (127ull * 127ull * 127ull);
+        uint64_t ceiling = ((uint64_t)s->prof->drum_vel_gain[100] * 18527u) >> 15;
+
+        return (uint32_t)((ceiling * (x > 32768u ? 32768u : x)) >> 15);
+    }
 }
 
 void engine_reset_channels(struct mss_synth *s)
@@ -227,9 +247,32 @@ static int is_carrier(const mss_patch *p, int i)
 
 /* ---- voices ---- */
 
+static uint32_t isqrt32(uint32_t x)
+{
+    uint32_t r = 0, bit = 1u << 30;
+
+    while (bit > x) {
+        bit >>= 2;
+    }
+    while (bit != 0) {
+        if (x >= r + bit) {
+            x -= r + bit;
+            r = (r >> 1) + bit;
+        } else {
+            r >>= 1;
+        }
+        bit >>= 2;
+    }
+    return r;
+}
+
+/* The velocity gain of an FM note: the curve of the profile; in the old class its square root (a curve that is a
+ * square becomes linear). */
 static uint16_t level_gain(const struct mss_synth *s, int level)
 {
-    return s->prof->vel_gain[level];
+    uint32_t g = s->prof->vel_gain[level];
+
+    return s->old_fmt ? (uint16_t)isqrt32(g << 15) : (uint16_t)g;
 }
 
 static int voice_loudness(const voice *v)
@@ -890,10 +933,10 @@ MSS_HOT void engine_block(struct mss_synth *s, int16_t outl[MSS_BLOCK], int16_t 
             render_voice(v, s->prof, acc, s->chan[v->ch].gain);
         }
     }
-    if (s->old_fmt) {
+    {
         uint32_t fm = engine_fm_master_gain(s);
 
-        for (int t = 0; t < MSS_BLOCK; ++t) {
+        for (int t = 0; fm != 4096u && t < MSS_BLOCK; ++t) {
             acc[t] = (acc[t] >> 12) * (int32_t)fm + (((acc[t] & 0xFFF) * (int32_t)fm) >> 12);
             pl[t] = (pl[t] >> 12) * (int32_t)fm + (((pl[t] & 0xFFF) * (int32_t)fm) >> 12);
             pr[t] = (pr[t] >> 12) * (int32_t)fm + (((pr[t] & 0xFFF) * (int32_t)fm) >> 12);
