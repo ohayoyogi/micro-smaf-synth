@@ -801,6 +801,235 @@ static void test_handy_ma2_and_atr(void)
         mss_render(s, &x, 1);
         CHECK(x == 0);
     }
+
+    /* mss_rewind stops an active PCM Audio Track wave */
+    atr_file(&b, 1, 0x11);
+    s = make();
+    CHECK(mss_load_smaf(s, b.d, b.n) == MSS_OK);
+    mss_start(s, 1);
+    CHECK(render_ms(s, 50, NULL) > 100);
+    mss_stop(s);
+    mss_rewind(s);
+    {
+        int16_t drain[16];
+
+        mss_render(s, drain, 16); /* control commands take effect on the next block */
+    }
+    CHECK(render_ms(s, 50, NULL) == 0);
+}
+
+static void ma2_am_file(buf *b, int lfo, int op1_b4)
+{
+    /* 2-op alg 0: op0 muted (TL 63), op1 carrier (TL 0, EGT=1, AR=15, DR=0, RR=8, MULTI=1, WS=0). */
+    uint8_t msg[] = {
+        0x43, 0x03, 0x00, 0x82, 0x3A,
+        (uint8_t)(lfo << 6), 0x01,
+        0x14, 0x80, 0xF0, 0xFC, 0x00,
+        0x14, 0x80, 0xF0, 0x00, (uint8_t)op1_b4,
+        0xF7
+    };
+    size_t t, q;
+
+    file_begin(b);
+    t = track_begin(b, 1, 0, 0x10, 0x10);
+    put8(b, 0); put8(b, 0);
+    q = chunk_begin(b, "Mtsu");
+    put8(b, 0xFF); put8(b, 0xF0); put8(b, sizeof msg);
+    for (size_t i = 0; i < sizeof msg; ++i) {
+        put8(b, msg[i]);
+    }
+    chunk_end(b, q);
+    q = chunk_begin(b, "Mtsq");
+    dur_h(b, 0); put8(b, 0x00); put8(b, 0x31); put8(b, 0x82);
+    dur_h(b, 0); put8(b, 0x00); put8(b, 0x30); put8(b, 0x3A);
+    dur_h(b, 0); put8(b, 0x20 | 9); dur_h(b, 100);
+    handy_end(b, 110);
+    chunk_end(b, q);
+    track_end(b, t);
+    file_end(b);
+}
+
+static void test_ma2_lfo_am(void)
+{
+    static int16_t dry[RATE], am_slow[RATE], am_fast[RATE];
+    buf b;
+    mss_synth *s;
+    int64_t e_dry = 0, e_am = 0;
+
+    ma2_am_file(&b, 1, 0x00); /* AM disabled */
+    s = make();
+    CHECK(mss_load_smaf(s, b.d, b.n) == MSS_OK);
+    CHECK(render_all(s, dry, RATE));
+
+    ma2_am_file(&b, 1, 0x38); /* AM enabled, DAM = 3, LFO = 1 */
+    s = make();
+    CHECK(mss_load_smaf(s, b.d, b.n) == MSS_OK);
+    CHECK(render_all(s, am_slow, RATE));
+
+    ma2_am_file(&b, 3, 0x38); /* AM enabled, DAM = 3, LFO = 3 */
+    s = make();
+    CHECK(mss_load_smaf(s, b.d, b.n) == MSS_OK);
+    CHECK(render_all(s, am_fast, RATE));
+
+    for (int i = 0; i < RATE; ++i) {
+        e_dry += (int64_t)dry[i] * dry[i];
+        e_am += (int64_t)am_slow[i] * am_slow[i];
+    }
+    CHECK(e_dry > 0);
+    CHECK(e_am < e_dry * 7 / 10); /* deep AM noticeably lowers mean squared level */
+    CHECK(memcmp(am_slow, am_fast, sizeof am_slow) != 0); /* LFO rate changes modulation */
+}
+
+static void put_voice_4305(buf *b, int lsb, int pc)
+{
+    static const uint8_t v[] = {
+        0x43, 0x05, 0x01, 0, 0,
+        0x00, 0x09, 0x00,
+        0x00, 0xF4, 0xF0, 0x18, 0x00, 0x10, 0x00,
+        0x00, 0xF4, 0xF0, 0x08, 0x00, 0x20, 0x08
+    };
+    uint8_t m[sizeof v + 1];
+
+    memcpy(m, v, sizeof v);
+    m[3] = (uint8_t)lsb;
+    m[4] = (uint8_t)pc;
+    m[sizeof v] = 0xF7;
+    vlq(b, sizeof m);
+    memcpy(b->d + b->n, m, sizeof m);
+    b->n += sizeof m;
+}
+
+static void put_voice_multi(buf *b, int msb, int lsb, int pc, int op1_multi)
+{
+    uint8_t m[] = {
+        0x43, 0x79, 0x07, 0x7F, 0x01, (uint8_t)msb, (uint8_t)lsb, (uint8_t)pc, 0, 0x00,
+        0x00, 0x09, 0x00,
+        0x00, 0xF0, 0xF0, 0xFC, 0x00, 0x10, 0x00,
+        0x00, 0xF0, 0xF0, 0x00, 0x00, (uint8_t)(op1_multi << 4), 0x00,
+        0xF7
+    };
+
+    vlq(b, sizeof m);
+    memcpy(b->d + b->n, m, sizeof m);
+    b->n += sizeof m;
+}
+
+static void test_emb_4305_and_redefine(void)
+{
+    static int16_t a[8820], c[8820], both[13230];
+    buf b;
+    mss_synth *s;
+    size_t t, q;
+
+    /* 43 05 01 lsb pc registers under MSB 0 and is selected by Bank Select MSB 0. */
+    emb_file(&b, 124, 1);
+    s = make();
+    CHECK(mss_load_smaf(s, b.d, b.n) == MSS_OK);
+    CHECK(render_all(s, a, 8820));
+
+    file_begin(&b);
+    t = mobile_begin(&b, 5, 2, 0, 0);
+    q = chunk_begin(&b, "Mtsu");
+    put8(&b, 0xF0);
+    put_voice_4305(&b, 3, 5);
+    chunk_end(&b, q);
+    q = chunk_begin(&b, "Mtsq");
+    vlq(&b, 0); put8(&b, 0xB0); put8(&b, 0); put8(&b, 0);
+    vlq(&b, 0); put8(&b, 0xB0); put8(&b, 32); put8(&b, 3);
+    vlq(&b, 0); put8(&b, 0xC0); put8(&b, 5);
+    vlq(&b, 0); put8(&b, 0x90); put8(&b, 60); put8(&b, 100); vlq(&b, 300);
+    vlq(&b, 400); put8(&b, 0xFF); put8(&b, 0x2F); put8(&b, 0);
+    chunk_end(&b, q);
+    track_end(&b, t);
+    file_end(&b);
+    s = make();
+    CHECK(mss_load_smaf(s, b.d, b.n) == MSS_OK);
+    CHECK(render_all(s, c, 8820));
+    CHECK(memcmp(a, c, sizeof a) == 0);
+
+    /* Redefining (124, 3, 5) mid-sequence must not overwrite the voice compiled for earlier notes. */
+    file_begin(&b);
+    t = mobile_begin(&b, 5, 2, 0, 0);
+    q = chunk_begin(&b, "Mtsq");
+    vlq(&b, 0); put8(&b, 0xF0); put_voice_multi(&b, 124, 3, 5, 1);
+    vlq(&b, 0); put8(&b, 0xB0); put8(&b, 0); put8(&b, 124);
+    vlq(&b, 0); put8(&b, 0xB0); put8(&b, 32); put8(&b, 3);
+    vlq(&b, 0); put8(&b, 0xC0); put8(&b, 5);
+    vlq(&b, 0); put8(&b, 0x90); put8(&b, 60); put8(&b, 100); vlq(&b, 200);
+    vlq(&b, 250); put8(&b, 0xFF); put8(&b, 0x2F); put8(&b, 0);
+    chunk_end(&b, q);
+    track_end(&b, t);
+    file_end(&b);
+    s = make();
+    CHECK(mss_load_smaf(s, b.d, b.n) == MSS_OK);
+    CHECK(render_all(s, a, 4410));
+
+    file_begin(&b);
+    t = mobile_begin(&b, 5, 2, 0, 0);
+    q = chunk_begin(&b, "Mtsq");
+    vlq(&b, 0); put8(&b, 0xF0); put_voice_multi(&b, 124, 3, 5, 1);
+    vlq(&b, 0); put8(&b, 0xB0); put8(&b, 0); put8(&b, 124);
+    vlq(&b, 0); put8(&b, 0xB0); put8(&b, 32); put8(&b, 3);
+    vlq(&b, 0); put8(&b, 0xC0); put8(&b, 5);
+    vlq(&b, 0); put8(&b, 0x90); put8(&b, 60); put8(&b, 100); vlq(&b, 200);
+    vlq(&b, 300); put8(&b, 0xF0); put_voice_multi(&b, 124, 3, 5, 4);
+    vlq(&b, 0); put8(&b, 0xC0); put8(&b, 5);
+    vlq(&b, 0); put8(&b, 0x90); put8(&b, 60); put8(&b, 100); vlq(&b, 200);
+    vlq(&b, 300); put8(&b, 0xFF); put8(&b, 0x2F); put8(&b, 0);
+    chunk_end(&b, q);
+    track_end(&b, t);
+    file_end(&b);
+    s = make();
+    CHECK(mss_load_smaf(s, b.d, b.n) == MSS_OK);
+    CHECK(render_all(s, both, 13230));
+    CHECK(memcmp(a, both, 4410 * sizeof(int16_t)) == 0);
+    {
+        int z1 = 0, z2 = 0;
+
+        for (int i = 1; i < 4410; ++i) {
+            if (both[i - 1] < 0 && both[i] >= 0) {
+                ++z1;
+            }
+            if (both[6615 + i - 1] < 0 && both[6615 + i] >= 0) {
+                ++z2;
+            }
+        }
+        CHECK(z1 > 30 && z2 > z1 * 3); /* second note uses MULTI=4 (4x pitch) */
+    }
+}
+
+static void test_smaf_reload_resets_state(void)
+{
+    static int16_t ref[4410], got[4410];
+    buf a, b;
+    mss_synth *s;
+    size_t t, q;
+
+    mobile_note(&b, 2);
+    s = make();
+    CHECK(mss_load_smaf(s, b.d, b.n) == MSS_OK);
+    CHECK(render_all(s, ref, 4410));
+
+    file_begin(&a);
+    t = mobile_begin(&a, 5, 2, 0, 0);
+    q = chunk_begin(&a, "Mtsq");
+    vlq(&a, 0); put8(&a, 0xB0); put8(&a, 7); put8(&a, 0);
+    vlq(&a, 0); put8(&a, 0x90); put8(&a, 60); put8(&a, 100); vlq(&a, 500);
+    vlq(&a, 600); put8(&a, 0xFF); put8(&a, 0x2F); put8(&a, 0);
+    chunk_end(&a, q);
+    track_end(&a, t);
+    file_end(&a);
+
+    s = make();
+    CHECK(mss_load_smaf(s, a.d, a.n) == MSS_OK);
+    mss_start(s, 1);
+    render_ms(s, 200, NULL);
+    mss_stop(s);
+    render_ms(s, 20, NULL);
+    CHECK(mss_load_smaf(s, b.d, b.n) == MSS_OK);
+    CHECK(mss_position_ms(s) == 0);
+    CHECK(render_all(s, got, 4410));
+    CHECK(memcmp(ref, got, sizeof ref) == 0);
 }
 
 static void write_seeds(void)
@@ -830,7 +1059,10 @@ int main(int argc, char **argv)
         seed_dir = argv[1];
     }
     test_handy_ma2_and_atr();
+    test_ma2_lfo_am();
     test_embedded_voice();
+    test_emb_4305_and_redefine();
+    test_smaf_reload_resets_state();
     test_mobile_basic();
     test_same_key_overlap();
     test_handy_basic();

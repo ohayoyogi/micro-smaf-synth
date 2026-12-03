@@ -87,12 +87,14 @@ int mss_load_tone_seq(mss_synth *s, const uint8_t *seq, size_t len);
  * FM voice patch: 2 or 4 operators (docs/voice-format.md).
  *
  * Per operator: multi 0..15 is the frequency multiple (0 = x0.5); tl 0..63 is the total level in
- * 0.75 dB steps (a modulator's phase deviation is 8*pi*2^(-tl/8) rad); ar, dr, sr, rr 0..15 are
- * the envelope rates (larger is faster; 0 holds for dr and sr, is treated as 1 for ar and rr);
- * sl 0..15 is the sustain attenuation (0 = no decay stage); ksr 0..1 scales the rates with the
- * pitch; wave 0..31 selects the waveform. am 0..4 is the AM depth (0 = none, 1..4 = 1.45, 2.9, 5.8, 11.8 dB
- * at the LFO peak). ksl 0..3, dt 0..7 and vib 0..1 are stored and validated but not rendered. The patch-level lfo
- * 0..3 picks the AM rate.
+ * 0.75 dB steps (a modulator's phase deviation is 8*pi*2^(-tl/8) rad under the default pm_shift);
+ * ar, dr, sr, rr 0..15 are the envelope rates (larger is faster; 0 holds for dr, sr and rr, and
+ * never attacks for ar); sl 0..15 is the sustain attenuation (0 = no decay stage); ksl 0..3
+ * attenuates high notes using the profile's ksl_att table; ksr 0..1 scales the rates with the
+ * pitch; wave 0..31 selects the waveform; dt 0..7 detunes the operator (0 and 4 = none, 1..3 up,
+ * 5..7 down); am 0..4 is the AM depth (0 = none, 1..4 use the profile's am_gain rows: 1.5, 3, 6,
+ * 12 dB at the LFO peak in the default profile); vib 0..1 is stored and validated but not
+ * rendered. The patch-level lfo 0..3 picks the AM rate.
  *
  * Algorithms for n_ops = 2: 0 = op0 modulates op1; 1 = both are carriers.
  * For n_ops = 4: 0 = all carriers; 1 = (0 + (1>2)) > 3, carrier 3; 2 = 0>1>2>3; 3 = (0>1) + (2>3);

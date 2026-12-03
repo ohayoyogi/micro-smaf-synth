@@ -11,7 +11,7 @@
 
 #define PCM_LEVEL 24576 /* Q15 */
 
-static const uint16_t step_adj[8] = {230, 230, 230, 230, 307, 409, 512, 614};
+MSS_DATA const uint16_t mss_adpcm_step_adj[8] = {230, 230, 230, 230, 307, 409, 512, 614};
 static const uint16_t rate_hz[5] = {4000, 8000, 11025, 22050, 44100};
 
 void pcm_reset(struct mss_synth *s)
@@ -84,11 +84,12 @@ static int32_t level(int v)
 
 static void set_gain(pcm_voice *v)
 {
-    uint32_t phase = (uint32_t)v->pan * 8454144u; /* pi/2 * pan / 127 as a quarter of a turn: pan * (1 << 30) / 127 */
     int32_t g = mul_shr15(mul_shr15(level(v->vol), level(v->expr)), PCM_LEVEL);
+    int32_t pl, pr;
 
-    v->gl = mul_shr15(g, (mss_sine(phase + (1u << 30)) * 46341) >> 15); /* sqrt(2) cos */
-    v->gr = mul_shr15(g, (mss_sine(phase) * 46341) >> 15);
+    mss_pan_gains(v->pan, &pl, &pr);
+    v->gl = mul_shr15(g, pl);
+    v->gr = mul_shr15(g, pr);
 }
 
 void pcm_dispatch(struct mss_synth *s, const mss_event *e)
@@ -102,14 +103,7 @@ void pcm_dispatch(struct mss_synth *s, const mss_event *e)
         if (slot < 0 || slot >= s->npcm) {
             break;
         }
-        v->data = s->pcmw[slot].data;
-        v->nibbles = s->pcmw[slot].nibbles;
-        v->inc = s->pcmw[slot].inc;
-        v->pos = 0;
-        v->x = 0;
-        v->step = 127;
-        v->prev = v->cur = 0;
-        v->ph = 65536;
+        adpcm_init(&v->adpcm, s->pcmw[slot].data, s->pcmw[slot].nibbles, s->pcmw[slot].inc);
         v->active = 1;
         set_gain(v);
         break;
@@ -132,28 +126,6 @@ void pcm_dispatch(struct mss_synth *s, const mss_event *e)
     }
 }
 
-static int32_t next_sample(pcm_voice *v)
-{
-    uint32_t i = v->pos++;
-    int nib = (v->data[i >> 1] >> ((i & 1u) ? 4 : 0)) & 15;
-    int mag = nib & 7;
-    int32_t diff = (((2 * mag + 1) * v->step) >> 3);
-
-    v->x += (nib & 8) ? -diff : diff;
-    if (v->x > 32767) {
-        v->x = 32767;
-    } else if (v->x < -32768) {
-        v->x = -32768;
-    }
-    v->step = (v->step * step_adj[mag]) >> 8;
-    if (v->step < 127) {
-        v->step = 127;
-    } else if (v->step > 24576) {
-        v->step = 24576;
-    }
-    return v->x;
-}
-
 MSS_HOT void pcm_block(struct mss_synth *s, int32_t l[MSS_BLOCK], int32_t *r)
 {
     for (int i = 0; i < MSS_PCM_VOICES; ++i) {
@@ -165,23 +137,10 @@ MSS_HOT void pcm_block(struct mss_synth *s, int32_t l[MSS_BLOCK], int32_t *r)
         for (int t = 0; t < MSS_BLOCK; ++t) {
             int32_t y;
 
-            while (v->ph >= 65536u && v->active) {
-                v->ph -= 65536u;
-                v->prev = v->cur;
-                if (v->pos < v->nibbles) {
-                    v->cur = next_sample(v);
-                } else {
-                    v->cur = 0; /* one more step back to silence, then stop */
-                    if (v->pos++ > v->nibbles) {
-                        v->active = 0;
-                    }
-                }
-            }
-            if (!v->active) {
+            if (!adpcm_step(&v->adpcm, &y)) {
+                v->active = 0;
                 break;
             }
-            y = v->prev + (((v->cur - v->prev) * (int32_t)(v->ph >> 2)) >> 14);
-            v->ph += v->inc;
             if (r != NULL) {
                 l[t] += mul_shr15(y, v->gl);
                 r[t] += mul_shr15(y, v->gr);

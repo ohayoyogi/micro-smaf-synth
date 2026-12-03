@@ -292,14 +292,16 @@ static uint32_t op_inc(const struct mss_synth *s, const channel *c, int pitch, c
     int32_t semi = cents >= 0 ? cents / 100 : -((-cents + 99) / 100);
     int32_t rem = cents - semi * 100;
     int p = pitch + (int)semi;
-    uint64_t inc;
+    uint64_t inc, delta;
 
     p = p < 0 ? 0 : (p > 127 ? 127 : p);
     inc = ((uint64_t)s->inc_tbl[p] * mss_bend_frac[rem]) >> 15;
     inc = (inc * mul2) >> 1;
-    inc += (inc * d) >> 20;
+    delta = (inc * d) >> 20;
     if (o->dt >= 5) {
-        inc -= 2 * ((inc * d) >> 20);
+        inc -= delta;
+    } else {
+        inc += delta;
     }
     return (uint32_t)inc;
 }
@@ -383,7 +385,7 @@ static void note_on(struct mss_synth *s, int ch, int note, int vel)
     int emb = s->chan[ch].emb;
 
     if (s->chan[ch].drum_lsb != 0) {
-        for (int i = 0; i < s->nemb; ++i) {
+        for (int i = s->nemb - 1; i >= 0; --i) {
             const emb_voice *e = &s->emb[i];
 
             if (e->msb == 125 && e->lsb == s->chan[ch].drum_lsb - 1 && e->drumkey == note) {
@@ -436,7 +438,9 @@ static void control(struct mss_synth *s, int ch, int ctl, int val)
     switch (ctl) {
     case 6: /* data entry MSB: RPN 0 is the pitch-bend range in semitones */
         if (c->rpn_msb == 0 && c->rpn_lsb == 0) {
-            c->bend_range = (uint16_t)((val > 24 ? 24 : val) * 100 + c->bend_range % 100);
+            int range = (val > 24 ? 24 : val) * 100 + c->bend_range % 100;
+
+            c->bend_range = (uint16_t)(range > 2400 ? 2400 : range);
             retune(s, ch);
         }
         break;
@@ -826,20 +830,11 @@ MSS_HOT static void render_voice(voice *v, const mss_profile *prof, int32_t *acc
 #define LIMITER_THRESHOLD 32000 /* output peak the limiter holds blocks under */
 #define LIMITER_RELEASE 164     /* Q15 recovery per block, about 0.5 %: a time constant near 140 ms */
 
-/* Left and right gains (Q15) for a pan position: constant power, 0 dB at the centre and +3 dB on the near side at the edges. */
-static void pan_gains(int pan, int32_t *gl, int32_t *gr)
-{
-    uint32_t phase = (uint32_t)pan * 8454144u; /* pi/2 * pan / 127 as a quarter of a turn */
-
-    *gl = (mss_sine(phase + (1u << 30)) * 46341) >> 15; /* sqrt(2) cos */
-    *gr = (mss_sine(phase) * 46341) >> 15;
-}
-
 MSS_HOT static void add_panned(int32_t *l, int32_t *r, const int32_t *src, int pan)
 {
     int32_t gl, gr;
 
-    pan_gains(pan, &gl, &gr);
+    mss_pan_gains(pan, &gl, &gr);
     for (int t = 0; t < MSS_BLOCK; ++t) {
         l[t] += mul_shr15(src[t], gl);
         r[t] += mul_shr15(src[t], gr);

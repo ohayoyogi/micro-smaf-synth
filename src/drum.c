@@ -74,11 +74,8 @@ void drum_note_on(struct mss_synth *s, int key, int vel)
     memset(v, 0, sizeof *v);
     v->active = 1;
     v->key = (uint8_t)key;
-    v->pd = s->prof->drum_pcm + s->prof->drum_idx[key - DRUM_FIRST_KEY][layer][0];
-    v->pnib = nib;
-    v->pinc = (uint32_t)(((uint64_t)s->prof->drum_rate_hz[key - DRUM_FIRST_KEY] << 16) / rate);
-    v->pph = 65536u;
-    v->pstep = 127;
+    adpcm_init(&v->adpcm, s->prof->drum_pcm + s->prof->drum_idx[key - DRUM_FIRST_KEY][layer][0], nib,
+               (uint32_t)(((uint64_t)s->prof->drum_rate_hz[key - DRUM_FIRST_KEY] << 16) / rate));
     v->vel_gain = s->old_fmt ? engine_drum_vel_gain(s, vel) : s->prof->drum_vel_gain[vel & 127];
     v->end_n = (uint32_t)(((uint64_t)nib * rate) / s->prof->drum_rate_hz[key - DRUM_FIRST_KEY]) + 2;
     v->ramp_n = rate / 500u;
@@ -109,22 +106,6 @@ static uint32_t fade_at(const drum_voice *v, uint32_t f)
     return g;
 }
 
-static const uint16_t pcm_step_adj[8] = {230, 230, 230, 230, 307, 409, 512, 614};
-
-static int32_t pcm_next(drum_voice *v)
-{
-    uint32_t i = v->ppos++;
-    int nib = (v->pd[i >> 1] >> ((i & 1u) ? 4 : 0)) & 15;
-    int mag = nib & 7;
-    int32_t diff = ((2 * mag + 1) * v->pstep) >> 3;
-
-    v->px += (nib & 8) ? -diff : diff;
-    v->px = v->px > 32767 ? 32767 : v->px < -32768 ? -32768 : v->px;
-    v->pstep = (v->pstep * pcm_step_adj[mag]) >> 8;
-    v->pstep = v->pstep < 127 ? 127 : v->pstep > 24576 ? 24576 : v->pstep;
-    return v->px;
-}
-
 MSS_HOT static void render_pcm_drum(drum_voice *v, const mss_profile *prof, int32_t *acc, uint32_t chan_gain)
 {
     const int32_t amp = (int32_t)(((uint64_t)(((v->vel_gain >> 1) * chan_gain) >> 14) * prof->drum_gain_q12) >> 13);
@@ -134,18 +115,9 @@ MSS_HOT static void render_pcm_drum(drum_voice *v, const mss_profile *prof, int3
     const int32_t df = ((int32_t)fade_at(v, v->n + MSS_BLOCK) - f) / MSS_BLOCK;
 
     for (int t = 0; t < MSS_BLOCK; ++t) {
-        int32_t y, x;
+        int32_t y = 0, x;
 
-        while (v->pph >= 65536u) {
-            v->pph -= 65536u;
-            v->pprev = v->pcur;
-            v->pcur = v->ppos < v->pnib ? pcm_next(v) : 0;
-            if (v->ppos >= v->pnib) {
-                v->ppos = v->pnib;
-            }
-        }
-        y = v->pprev + (((v->pcur - v->pprev) * (int32_t)(v->pph >> 2)) >> 14);
-        v->pph += v->pinc;
+        adpcm_step(&v->adpcm, &y);
         x = (y * kg) >> 10;
         x = x > clip ? clip : x < -clip ? -clip : x;
         x = mul_shr15(x, f);

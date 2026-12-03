@@ -21,7 +21,7 @@ int main(int argc, char **argv)
     mss_config cfg = {22050, 1, 16};
     const char *in = NULL, *out = NULL, *profile_path = NULL;
     mss_profile profile;
-    uint8_t *data;
+    uint8_t *data, *pb = NULL;
     long n;
     FILE *f;
     size_t fast_n, bulk_n;
@@ -70,10 +70,11 @@ int main(int argc, char **argv)
         fprintf(stderr, "bad configuration\n");
         return 2;
     }
-    bulk_n += 4u << 20;
-    fast = aligned_alloc(8, (fast_n + 7u) & ~(size_t)7u);
+    bulk_n = (bulk_n + (4u << 20) + 7u) & ~(size_t)7u;
+    fast_n = (fast_n + 7u) & ~(size_t)7u;
+    fast = aligned_alloc(8, fast_n);
     bulk = aligned_alloc(8, bulk_n);
-    s = mss_create(&cfg, fast, (fast_n + 7u) & ~(size_t)7u, bulk, bulk_n);
+    s = mss_create(&cfg, fast, fast_n, bulk, bulk_n);
     if (!s) {
         fprintf(stderr, "create failed\n");
         return 1;
@@ -81,7 +82,6 @@ int main(int argc, char **argv)
     if (profile_path) {
         FILE *pf = fopen(profile_path, "rb");
         long pn;
-        uint8_t *pb;
 
         if (!pf) {
             perror(profile_path);
@@ -90,10 +90,15 @@ int main(int argc, char **argv)
         fseek(pf, 0, SEEK_END);
         pn = ftell(pf);
         fseek(pf, 0, SEEK_SET);
-        pb = aligned_alloc(8, ((size_t)pn + 7u) & ~(size_t)7u);
+        pb = pn > 0 ? aligned_alloc(8, ((size_t)pn + 7u) & ~(size_t)7u) : NULL;
         if (!pb || fread(pb, 1, (size_t)pn, pf) != (size_t)pn ||
             mss_profile_parse(pb, (size_t)pn, &profile) != MSS_OK || mss_set_profile(s, &profile) != MSS_OK) {
             fprintf(stderr, "%s: not a readable profile\n", profile_path);
+            fclose(pf);
+            free(pb);
+            free(data);
+            free(fast);
+            free(bulk);
             return 1;
         }
         fclose(pf);
@@ -132,6 +137,7 @@ int main(int argc, char **argv)
     put32(f, total * 2u * (uint32_t)ch);
     fclose(f);
     fprintf(stderr, "%s: %.1f s\n", out, (double)total / cfg.rate_hz);
+    free(pb);
     free(data);
     free(fast);
     free(bulk);
