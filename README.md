@@ -33,6 +33,8 @@ build/mss2wav [--rate HZ] [--voices N] [--stereo] [--profile FILE.mspf] in.mid|i
 
 ---
 
+追加音源 [星砂（Hoshizuna）](profiles/README.md) では、2000年代の着メロをイメージした GM 128 音色と合成ドラムを試せます。
+
 ## できること
 
 | 機能 | 対応内容 |
