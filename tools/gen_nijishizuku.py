@@ -2,15 +2,12 @@
 # SPDX-License-Identifier: MIT
 """Build Nijishizuku using the loaded MSPF itself for calibration and audit."""
 import argparse
-import struct
-import subprocess
 import tempfile
-import wave
 from pathlib import Path
 
 import numpy as np
 
-from audition_bank import vlq
+from audit_nijishizuku import RATE, continuity, drum_timing, duplicates, probes, sustained
 from fm_patch import op, patch
 from gen_default_bank import bank_bytes
 from measure_drums import measure
@@ -18,7 +15,6 @@ from pack_drum_pcm import encode, pack
 from profile_lib import SILENT, write_blob
 
 ROOT = Path(__file__).resolve().parents[1]
-RATE = 24000
 
 
 def tables():
@@ -143,23 +139,6 @@ def drums():
     return dict(drum_idx=index, drum_pcm=data, drum_rate_hz=[RATE]*47, drum_key_gain_q10=gains)
 
 
-def probes(profile):
-    # 960 ticks/s, 600 ms gate, 400 ms for release.
-    events = bytearray()
-    for i in range(128):
-        events.extend([0, 0xc0, i])
-        for key in ((36, 48, 60) if i//8 == 4 else (48, 60, 72)):
-            events.extend(bytes([0, 0x90, key, 100])+vlq(576)+bytes([0x80, key, 0])+vlq(384)+bytes([0xb0, 123, 0]))
-    events.extend(b'\0\xff\x2f\0')
-    with tempfile.TemporaryDirectory() as tmp:
-        mid, wav = Path(tmp)/'probe.mid', Path(tmp)/'probe.wav'
-        mid.write_bytes(b'MThd'+struct.pack('>IHHH', 6, 0, 1, 480)+b'MTrk'+struct.pack('>I', len(events))+events)
-        subprocess.run([ROOT/'build/mss2wav', '--rate', str(RATE), '--profile', profile, mid, wav],
-                       check=True, stdout=subprocess.DEVNULL)
-        with wave.open(str(wav)) as w:
-            return np.frombuffer(w.readframes(384*RATE), '<i2').astype(float).reshape(128, 3, RATE)
-
-
 def levels(x):
     return np.sqrt(np.mean(x[:, :, :7200]**2, axis=2))
 
@@ -189,6 +168,9 @@ def audit(profile):
         center = np.average(np.arange(len(power))*10, weights=power)
         check(label+' centroid', center, 550 if f in (1, 10) else 250, 2300 if f == 4 else 5500)
         print(label, *np.rint(rms).astype(int), attack, round(center))
+    duplicates(x, check)
+    sustained(profile, check)
+    continuity(profile, check)
     kit = measure(str(profile))
     for k, d in kit.items():
         label = f'D{k}'
@@ -204,6 +186,7 @@ def audit(profile):
             check(label+' brightness', d['cen_a'], 3500 if k < 42 else 6000, 11000)
             check(label+' decay', d['t20'], 15, 125 if k < 42 else 60)
         print(label, *(round(d[m], 1) for m in ('peak', 'rel_bd_db', 't20', 'cen_a')))
+    drum_timing(profile, kit, check)
     print(f'128 programs, 47 drums, {len(errors)} failures')
     if errors:
         raise SystemExit('\n'.join(errors))
