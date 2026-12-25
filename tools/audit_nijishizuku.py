@@ -54,15 +54,22 @@ def duplicates(x, check):
         check(f'pair {i}/{j} ({bands[i,j]:.2f}, {env[i,j]:.2f})', max(bands[i,j], env[i,j]), 2.5, np.inf)
 
 
+def release_ms(env, gate):
+    above = np.flatnonzero(env[gate:] >= env.max()*.001)
+    return 10*(above[-1]+1) if above.size else 0
+
+
 def sustained(profile, check):
     # Measure after the transient, with a further 800 ms after note-off.
-    held = render_notes(profile, [(i, 60) for i in range(128)], 3072, 768)
+    notes = [(i, 60) for i in range(128)]
+    short = render_notes(profile, notes, 288, 768)
+    held = render_notes(profile, notes, 3072, 768)
     for i, samples in enumerate(held):
         x = samples.astype(float)
         label = f'GM{i}'
         env = np.sqrt(np.mean(x.reshape(-1, 240)**2, axis=1))
-        above = np.flatnonzero(env[320:] >= env.max()*.001)
-        release = 10*(above[-1]+1) if above.size else 0
+        early = np.sqrt(np.mean(short[i].astype(float).reshape(-1, 240)**2, axis=1))
+        release = max(release_ms(early, 30), release_ms(env, 320))
         check(label+' release ms', release, 0, RELEASE_MS[i//8])
         hold = x[RATE//2:3*RATE]
         power = abs(np.fft.rfft(hold))**2
