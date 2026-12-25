@@ -104,6 +104,12 @@ def continuity(profile, check):
             print('step', i, round(max(abs(np.diff(centers))), 3), round(max(abs(np.diff(fundamentals))), 2))
 
 
+# Minimum 300 ms level relative to the loudest 10 ms window, in dB.
+CYMBAL_FLOOR = {49: -15, 51: -20, 52: -22, 53: -25, 55: -24, 57: -15, 59: -22}
+# Open hat, vibraslap, long whistle, long guiro, open cuica and open triangle.
+RINGING_KEYS = set(CYMBAL_FLOOR) | {46, 58, 72, 74, 79, 81}
+
+
 def drum_timing(profile, kit, check):
     toms = [41, 43, 45, 47, 48, 50]
     for a, b in zip(toms, toms[1:]):
@@ -113,6 +119,9 @@ def drum_timing(profile, kit, check):
     for k, x in enumerate(render(str(profile)), 35):
         rms = np.sqrt(np.mean(x.reshape(-1, SR//100)**2, axis=1))
         db = 20*np.log10(rms/(max(rms)+1e-9)+1e-10)
-        check(f'D{k} repeat dB', db[9], -210, -12)
-        if k in (49, 51, 52, 55, 57, 59):
-            check(f'D{k} cymbal tail', np.mean(db[30:35]), -39, -12)
+        if k not in RINGING_KEYS:
+            check(f'D{k} repeat dB', db[9], -210, -12)
+        else:
+            print('ring', k, round(db[10], 2), round(db[30], 2))
+            if k in CYMBAL_FLOOR:
+                check(f'D{k} cymbal at 300 ms', db[30], CYMBAL_FLOOR[k], -6)

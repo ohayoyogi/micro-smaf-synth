@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from audit_nijishizuku import RATE, continuity, drum_timing, duplicates, probes, sustained
+from audit_nijishizuku import RATE, RINGING_KEYS, continuity, drum_timing, duplicates, probes, sustained
 from nijishizuku_voices import V
 from gen_default_bank import bank_bytes
 from measure_drums import measure
@@ -81,8 +81,8 @@ def hit(k, layer):
     body = np.sin(phase) + (.19+.08*layer)*np.sin(phase*(1.47 if bright else 2.03))
     x = ((1-mix)*body + mix*noise + (.09+.07*layer)*noise*np.exp(-t/.005))
     x *= np.exp(-1000*t/ms)*np.minimum(1, t*1800)
-    # Fast impact, then a quiet metal tail under the next sixteenth.
-    if ms >= 60:
+    # Leave open and sustained sounds on their natural exponential decay.
+    if ms >= 60 and k not in RINGING_KEYS:
         x *= np.exp(-max(0, 20 - 1000/ms)*np.minimum(t, .09))
     return np.rint(x * (26000/max(abs(x))))
 
