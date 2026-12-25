@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from audit_nijishizuku import RATE, continuity, drum_timing, duplicates, probes, sustained
-from fm_patch import op, patch
+from nijishizuku_voices import V
 from gen_default_bank import bank_bytes
 from measure_drums import measure
 from pack_drum_pcm import encode, pack
@@ -44,51 +44,9 @@ def tables():
         drum_gain_q12=7350, ksr_base=30, ksr_span=13)
 
 
-# Carrier wave per program, modulator ratios, modulator TL, attack, decay,
-# sustain attenuation, second carrier multiple, target 300 ms RMS.
-FAMILIES = [
-    ('13010023', '12314532', 27, 15, 6, 8, 2, 2116),  # piano
-    ('00100012', '57634775', 28, 15, 7, 12, 3, 2034),  # mallets
-    ('63421053', '21342532', 33, 13, 8, 1, 2, 1868),  # organ
-    ('11327754', '23452312', 26, 15, 7, 9, 2, 1610),  # guitar
-    ('13173347', '21234612', 27, 15, 8, 4, 2, 2366),  # bass
-    ('73512315', '23214332', 32, 9, 7, 1, 1, 1909),   # strings
-    ('73542113', '21231243', 34, 8, 6, 1, 1, 1743),   # ensemble
-    ('73547537', '11232123', 26, 11, 7, 2, 1, 2034),  # brass
-    ('32317416', '12213232', 29, 10, 7, 1, 2, 2017),  # reeds
-    ('10012001', '21345312', 34, 10, 8, 1, 1, 1992),  # pipes
-    ('67053147', '21342112', 29, 14, 8, 2, 1, 2200),  # lead
-    ('13742136', '23132412', 34, 7, 6, 1, 1, 1577),   # pad
-    ('01237415', '72463751', 26, 9, 6, 4, 3, 1784),   # FX
-    ('73123467', '54326312', 24, 14, 7, 9, 2, 1992),  # ethnic
-    ('20311054', '64231578', 23, 15, 8, 14, 2, 1262), # percussion
-    ('57345674', '87593476', 18, 11, 7, 6, 3, 1452),  # effects
-]
-
-
-def voice(i):
-    f, j = divmod(i, 8)
-    waves, ratios, tl, ar, dr, sl, octave, _ = FAMILIES[f]
-    # Two independent modulator/carrier pairs. The softer pair blooms later.
-    if i in (45, 46, 55):
-        ar, dr, sl = 15, 8, 11
-    if i in (4, 5, 10, 14):
-        octave, tl, dr = (3 if i < 8 else 4), 24, 6
-    if i in (36, 37):
-        tl, dr, sl = 19, 7, 5
-    if i in (38, 39):
-        tl, octave, sl = 22, 1, 2
-    if i in (13, 80, 82, 84, 85):
-        tl, octave = 26, 5 if i == 13 else 3
-    ring = sl >= 7
-    drift = 1 + j % 3 if f != 4 else 0
-    return patch(3, [
-        op(m=int(ratios[j]), tl=tl+j%3, dr=dr+2, sl=9 if ring or f == 4 else 2, ksl=1),
-        op(w=int(waves[j]), ar=ar, dr=dr, sl=sl, sr=5 if ring else 0, rr=10),
-        op(m=2+j, tl=29-j%4, dr=dr+1, sl=7, ksl=2),
-        op(m=octave, tl=7+j%4, ar=max(6, ar-3), dr=dr, sl=sl+1,
-           sr=6 if ring else 0, rr=10 if f == 4 else 9, dt=drift, am=1 if ar < 11 else 0)
-    ], fb=5 if f == 15 or i in (29, 30, 119) else j%3, lfo=j%4)
+# 300 ms RMS by GM family, in program order.
+TARGET = (2116, 2034, 1868, 1610, 2366, 1909, 1743, 2034,
+          2017, 1992, 2200, 1577, 1784, 1992, 1262, 1452)
 
 
 # Resonator Hz, exponential time constant in ms, noise mix. In GM key order.
@@ -156,7 +114,7 @@ def audit(profile):
     x = probes(profile)
     for i, rms in enumerate(levels(x)):
         f = i//8
-        target = FAMILIES[f][-1]
+        target = TARGET[f]
         label = f'GM{i}'
         for value in rms:
             check(label+' RMS', value/target, .55, 1.55)
@@ -201,13 +159,13 @@ def main():
     parser.add_argument('--audit-only', action='store_true')
     args = parser.parse_args()
     if not args.audit_only:
-        bank = [voice(i) for i in range(128)]
+        bank = [V[i].copy() for i in range(128)]
         params = dict(**tables(), **drums())
         with tempfile.TemporaryDirectory() as tmp:
             draft = Path(tmp)/'draft.mspf'
             write_blob(draft, gm_bank=bank_bytes(bank), **params)
             for i, rms in enumerate(levels(probes(draft))):
-                trim = 24*np.log2(FAMILIES[i//8][-1]/np.median(rms))
+                trim = 24*np.log2(TARGET[i//8]/np.median(rms))
                 bank[i]['trim'] = int(np.clip(round(trim), -96, 0))
         write_blob(args.output, gm_bank=bank_bytes(bank), **params)
     audit(args.output)
