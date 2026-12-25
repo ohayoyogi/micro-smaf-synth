@@ -31,6 +31,8 @@ AddressSanitizer / UBSan を有効にしてテストする場合は、`-DMSS_SAN
 build/mss2wav [--rate HZ] [--voices N] [--stereo] [--profile FILE.mspf] in.mid|in.mmf out.wav
 ```
 
+追加音色 [虹雫 / Nijishizuku](profiles/README.md) は、きらめくベルと太い低音を組み合わせた着メロ向けの GM バンクです。
+
 ---
 
 ## できること
