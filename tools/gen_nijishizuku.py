@@ -7,41 +7,24 @@ from pathlib import Path
 
 import numpy as np
 
+from audit_embedded import audit_embedded
 from audit_nijishizuku import RATE, RINGING_KEYS, continuity, drum_timing, duplicates, probes, sustained
 from nijishizuku_voices import V
 from gen_default_bank import bank_bytes
 from measure_drums import measure
 from pack_drum_pcm import encode, pack
-from profile_lib import SILENT, write_blob
+from gen_default_profile import tables as default_tables
+from profile_lib import write_blob
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def tables():
-    t = np.pi * (np.arange(512) + .5) / 256
-    waves = []
-    for i in range(32):
-        # Partial slopes within each group, alternating odd and full spectra.
-        slope = (2.5, 1.6, 1.25, 1.05, .85, .65, 1.1, .95)[i % 8]
-        step = 2 if i % 8 in (2, 4, 6) else 1
-        x = np.sin(t)
-        if i:
-            for h in range(1 + step, 10 + 2*(i//8), step):
-                x += np.sin(h*t + i//8 * (h-1)*.65) * np.sinc(h/17) / h**slope
-        waves.append(np.rint(x * (0 if i in SILENT else 32767/max(abs(x)))))
-    return dict(
-        wave=waves,
-        atk_us=[0]+[max(1, round(2250000 / 1.74**r)) for r in range(31)],
-        dec_us=[0]+[max(1, round(6400000 / 1.76**r)) for r in range(31)],
-        sl_level=[round(32767*10**(-2.7*k/20)) for k in range(15)]+[0],
-        vel_gain=[round(32767*(v/127)**1.72) for v in range(128)],
-        drum_vel_gain=[round(32767*(v/127)**1.43) for v in range(128)],
-        ksl_att=[[round(d*max(0, n-42)/9) for n in range(128)] for d in (1.2, 2.6, 5)],
-        am_gain=[[round(32768*10**(-db*p/640)) for p in range(33)] for db in (0, 1, 2.4, 5, 10)],
-        lfo_hz_q8=[round(h*256) for h in (3.4, 4.7, 5.6, 6.3)],
-        dt_q20=[round((2**(c/1200)-1)*2**20) for c in (0, 2.5, 5, 9)],
-        pitch_q16=65536, emb_gain_q14=8800, output_gain_q15=62500,
-        drum_gain_q12=7350, ksr_base=30, ksr_span=13)
+    params = default_tables()
+    # Preserve the previous drum path's combined Q12 and master gain.
+    params['drum_gain_q12'] = round(7350 * 62500 / params['output_gain_q15'])
+    params['drum_vel_gain'] = [round(32767*(v/127)**1.43) for v in range(128)]
+    return params
 
 
 # 300 ms RMS by GM family, in program order.
@@ -105,7 +88,7 @@ def levels(x):
 
 
 def audit(profile):
-    errors = []
+    errors = audit_embedded(profile)
 
     def check(label, value, low, high):
         if not low <= value <= high:
