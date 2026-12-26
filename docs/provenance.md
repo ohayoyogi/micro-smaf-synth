@@ -15,7 +15,7 @@
 | `src/gm_bank.c` | `tools/gen_default_bank.py` の出力を `tools/gen_gm_bank.py` が C にしたもの。128 個の GM 音色を、FM 合成の一般的な作り方（撥弦は減衰する変調器、オルガンは倍音の積み重ね、ストリングスと PAD はデチューンした 2 組、など）で設計し、`trim` で音量をそろえた |
 | `src/drum_pcm_data.inc`、`drum_pcm_idx.inc`、`drum_pcm_rate.inc` | `tools/gen_default_drums.py` が合成したサンプル（ピッチの掃引、濾過したノイズ、非整数倍の部分音）を、`tools/pack_drum_pcm.py` が 24 kHz（低域だけのキーは 12 kHz）の 4 ビット ADPCM にしたもの。ADPCM の方式は `src/pcm.c` と同じ。プロファイルのブロックにドラムのブロックを入れると、これを差し替えられる（`mss_profile` の `drum_pcm`、`drum_idx`、`drum_rate_hz`、鍵ごとの音量 `drum_key_gain_q10`、飽和の水準 `drum_clip`） |
 
-`profiles/nijishizuku.mspf`（虹雫）は `tools/gen_nijishizuku.py` で設計・合成した MSPF v4 です。正弦の有限和、等比の時間表、dB とべき乗から計算した利得、`tools/nijishizuku_voices.py` で個別に定義した 2・4 オペレータ音色 128 個を収めています。ドラム 47 鍵は周波数を掃引する発振器と鍵別の固定シードのノイズから作り、`pack_drum_pcm.py` で ADPCM 化しました。音量の測定対象はこのプロジェクトの C エンジンです。実機のデータ、測定値、録音、外部の音色バンクや曲は入力にしていません。
+`profiles/nijishizuku.mspf`（虹雫）は `tools/gen_nijishizuku.py` で設計・合成した MSPF v4 です。波形、時間表、FM のベロシティ曲線、変調、出力利得、旧形式を含む共通設定は `tools/gen_default_profile.py` の `tables()` を使用します。GM 128 音色は虹雫の既存の設計をもとに `tools/nijishizuku_voices.py` で波形とオペレータ構成を選び直しました。ドラム 47 鍵は周波数を掃引する発振器と鍵別の固定シードのノイズから作り、`pack_drum_pcm.py` で ADPCM 化しました。ドラム専用の利得とベロシティ曲線は虹雫の生成器で設定します。音量測定と埋め込み音色の互換検査にはこのプロジェクトの C エンジンと自作の単音テストを使います。実機のデータ、測定値、録音、外部の音色バンクや曲は入力にしていません。
 
 ## コード
 
