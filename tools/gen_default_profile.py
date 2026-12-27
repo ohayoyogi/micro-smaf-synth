@@ -187,8 +187,7 @@ if __name__ == "__main__":
         bank = open(sys.argv[3], "rb").read() if len(sys.argv) > 3 and not sys.argv[3].startswith("--") else b""
         extra = {}
         if "--drums" in sys.argv:   # the drum samples of another bank (the .inc files of tools/pack_drum_pcm.py)
-            rate, idx, pcm = profile_lib.read_drum_inc(sys.argv[sys.argv.index("--drums") + 1])
-            extra = dict(drum_rate_hz=rate, drum_idx=idx, drum_pcm=pcm)
+            extra = profile_lib.read_drum_block(sys.argv[sys.argv.index("--drums") + 1])
         print(sys.argv[2], profile_lib.write_blob(sys.argv[2], gm_bank=bank, **extra, **tables()), "bytes")
     else:
         raise SystemExit(__doc__)

@@ -67,8 +67,20 @@ def c_array(text, name):
 
 
 def read_drum_inc(directory):
-    """(rate_hz, idx, pcm) from the drum_pcm_{rate,idx,data}.inc that tools/pack_drum_pcm.py writes, as write_blob takes them."""
+    """Return the rate, index and PCM tuple used by external bank builders."""
+    kit = read_drum_block(directory)
+    return kit["drum_rate_hz"], kit["drum_idx"], kit["drum_pcm"]
+
+
+def read_drum_block(directory):
+    """Keyword arguments for write_blob, including per-key gains when present."""
     def numbers(name):
-        text = re.sub(r"/\*.*?\*/", "", open(os.path.join(directory, name)).read(), flags=re.S)
+        with open(os.path.join(directory, name)) as f:
+            text = re.sub(r"/\*.*?\*/", "", f.read(), flags=re.S)
         return [int(x, 0) for x in re.findall(r"0x[0-9a-fA-F]+|\b\d+\b", text)]
-    return numbers("drum_pcm_rate.inc"), numbers("drum_pcm_idx.inc"), bytes(numbers("drum_pcm_data.inc"))
+
+    result = dict(drum_rate_hz=numbers("drum_pcm_rate.inc"), drum_idx=numbers("drum_pcm_idx.inc"),
+                  drum_pcm=bytes(numbers("drum_pcm_data.inc")))
+    if os.path.isfile(os.path.join(directory, "drum_pcm_gain.inc")):
+        result["drum_key_gain_q10"] = numbers("drum_pcm_gain.inc")
+    return result

@@ -19,7 +19,7 @@ sys.path.insert(0, HERE)
 import drum_spec  # noqa: E402
 import measure_drums  # noqa: E402
 from gen_classic import classic_tables
-from profile_lib import read_drum_inc, write_blob
+from profile_lib import read_drum_block, write_blob
 
 
 def main():
@@ -36,8 +36,7 @@ def main():
             if len(args) != 2 or args[0] != "--drums":
                 raise SystemExit(__doc__)
             drums = os.path.abspath(args[1])
-            rates, index, pcm = read_drum_inc(drums)
-            write_blob(profile, drum_rate_hz=rates, drum_idx=index, drum_pcm=pcm, **classic_tables())
+            write_blob(profile, **read_drum_block(drums), **classic_tables())
         m = measure_drums.measure(profile, 100, sorted(drum_spec.SPEC))
     if table:
         for k, d in sorted(m.items()):
