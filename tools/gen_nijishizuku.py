@@ -13,18 +13,10 @@ from nijishizuku_voices import V
 from gen_classic_bank import bank_bytes
 from measure_drums import measure
 from pack_drum_pcm import encode, pack
-from gen_default_profile import tables as default_tables
+from gen_default_profile import tables
 from profile_lib import write_blob
 
 ROOT = Path(__file__).resolve().parents[1]
-
-
-def tables():
-    params = default_tables()
-    # Preserve the previous drum path's combined Q12 and master gain.
-    params['drum_gain_q12'] = round(7350 * 62500 / params['output_gain_q15'])
-    params['drum_vel_gain'] = [round(32767*(v/127)**1.43) for v in range(128)]
-    return params
 
 
 # 300 ms RMS by GM family, in program order.
@@ -136,21 +128,26 @@ def audit(profile):
         raise SystemExit('\n'.join(errors))
 
 
+def profile_data():
+    """Calibrate once and share the exact inputs of the MSPF and C writers."""
+    bank = [V[i].copy() for i in range(128)]
+    params = dict(**tables(), **drums())
+    with tempfile.TemporaryDirectory() as tmp:
+        draft = Path(tmp)/'draft.mspf'
+        write_blob(draft, gm_bank=bank_bytes(bank), **params)
+        for i, rms in enumerate(levels(probes(draft))):
+            trim = 24*np.log2(TARGET[i//8]/np.median(rms))
+            bank[i]['trim'] = int(np.clip(round(trim), -96, 0))
+    return dict(gm_bank=bank_bytes(bank), **params)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path, nargs='?', default=ROOT/'profiles/nijishizuku.mspf')
     parser.add_argument('--audit-only', action='store_true')
     args = parser.parse_args()
     if not args.audit_only:
-        bank = [V[i].copy() for i in range(128)]
-        params = dict(**tables(), **drums())
-        with tempfile.TemporaryDirectory() as tmp:
-            draft = Path(tmp)/'draft.mspf'
-            write_blob(draft, gm_bank=bank_bytes(bank), **params)
-            for i, rms in enumerate(levels(probes(draft))):
-                trim = 24*np.log2(TARGET[i//8]/np.median(rms))
-                bank[i]['trim'] = int(np.clip(round(trim), -96, 0))
-        write_blob(args.output, gm_bank=bank_bytes(bank), **params)
+        write_blob(args.output, **profile_data())
     audit(args.output)
 
 

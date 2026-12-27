@@ -11,7 +11,6 @@ keys and the relations of the kit that miss their ranges. The exit status is 1 w
   --table   print the measurements of every key as well
 """
 import os
-import subprocess
 import sys
 import tempfile
 
@@ -19,6 +18,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import drum_spec  # noqa: E402
 import measure_drums  # noqa: E402
+from gen_classic import classic_tables
+from profile_lib import read_drum_inc, write_blob
 
 
 def main():
@@ -35,8 +36,8 @@ def main():
             if len(args) != 2 or args[0] != "--drums":
                 raise SystemExit(__doc__)
             drums = os.path.abspath(args[1])
-            subprocess.check_call([sys.executable, os.path.join(HERE, "gen_default_profile.py"), "--blob", profile,
-                                   "--drums", drums], stdout=subprocess.DEVNULL, cwd=os.path.join(HERE, ".."))
+            rates, index, pcm = read_drum_inc(drums)
+            write_blob(profile, drum_rate_hz=rates, drum_idx=index, drum_pcm=pcm, **classic_tables())
         m = measure_drums.measure(profile, 100, sorted(drum_spec.SPEC))
     if table:
         for k, d in sorted(m.items()):
