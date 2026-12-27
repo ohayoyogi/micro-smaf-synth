@@ -11,11 +11,13 @@
 | ファイル | 生成器と入力 |
 |---|---|
 | `src/tables.c` | `tools/gen_tables.py`。正弦、A4 = 440 Hz の平均律、TL（1 段 0.75 dB）、`trim`、ピッチベンドを、式から計算する |
-| `src/profile_default.c` | `tools/gen_default_profile.py`。波形（正弦、半波整流、全波整流、4 分の 1 周期のパルス、倍速の半波と全波、矩形、鋸歯と、その加工。矩形と鋸歯は高調波を 24 本に制限し、Lanczos の係数でリップルを抑える）、エンベロープの時間（1.8 倍ずつの等比）、サスティン（3 dB 刻み）、ベロシティ（v^2 と v^1.5）、キースケール（1.5、3、6 dB/oct）、LFO、AM、デチューン、各種の利得。値はこのプロジェクトの設計 |
-| `src/gm_bank.c` | `tools/gen_default_bank.py` の出力を `tools/gen_gm_bank.py` が C にしたもの。128 個の GM 音色を、FM 合成の一般的な作り方（撥弦は減衰する変調器、オルガンは倍音の積み重ね、ストリングスと PAD はデチューンした 2 組、など）で設計し、`trim` で音量をそろえた |
-| `src/drum_pcm_data.inc`、`drum_pcm_idx.inc`、`drum_pcm_rate.inc` | `tools/gen_default_drums.py` が合成したサンプル（ピッチの掃引、濾過したノイズ、非整数倍の部分音）を、`tools/pack_drum_pcm.py` が 24 kHz（低域だけのキーは 12 kHz）の 4 ビット ADPCM にしたもの。ADPCM の方式は `src/pcm.c` と同じ。プロファイルのブロックにドラムのブロックを入れると、これを差し替えられる（`mss_profile` の `drum_pcm`、`drum_idx`、`drum_rate_hz`、鍵ごとの音量 `drum_key_gain_q10`、飽和の水準 `drum_clip`） |
+| `src/profile_default.c` | `tools/gen_default_profile.py`。波形（正弦、半波整流、全波整流、4 分の 1 周期のパルス、倍速の半波と全波、矩形、鋸歯と、その加工。矩形と鋸歯は高調波を 24 本に制限し、Lanczos の係数でリップルを抑える）、エンベロープの時間（1.8 倍ずつの等比）、サスティン（3 dB 刻み）、ベロシティ（FM は v^2、虹雫のドラムは v^1.43）、キースケール（1.5、3、6 dB/oct）、LFO、AM、デチューン、各種の利得。値はこのプロジェクトの設計 |
+| `src/gm_bank.c` | `tools/gen_builtin.py` が虹雫の GM バンクを `tools/gen_gm_bank.py` で C に変換 |
+| `src/drum_pcm_{data,idx,rate,gain}.inc` | `tools/gen_builtin.py` が虹雫のドラムの ADPCM データ、各層の位置と長さ、標本化周波数、鍵別利得を出力 |
+| `profiles/nijishizuku.mspf` | 内蔵と同じ MSPF v4。`tools/nijishizuku_voices.py` の GM 128 音色を `tools/gen_nijishizuku.py` が調整。ドラム 47 鍵は周波数を掃引する発振器と鍵別の固定シードのノイズから合成し、`tools/pack_drum_pcm.py` の関数で 24 kHz の 4 ビット ADPCM に変換 |
+| `profiles/classic.mspf` | 旧内蔵（e4ff549）を `tools/gen_classic.py` で再生成した MSPF v4。GM は `tools/gen_classic_bank.py` と `tools/bank_voices.py`、ドラムは `tools/gen_classic_drums.py` の合成音を `tools/pack_drum_pcm.py` で 24 kHz または 12 kHz に変換。ドラムのベロシティ曲線は v^1.5 |
 
-`profiles/nijishizuku.mspf`（虹雫）は `tools/gen_nijishizuku.py` で設計・合成した MSPF v4 です。波形、時間表、FM のベロシティ曲線、変調、出力利得、旧形式を含む共通設定は `tools/gen_default_profile.py` の `tables()` を使用します。GM 128 音色は虹雫の既存の設計をもとに `tools/nijishizuku_voices.py` で波形とオペレータ構成を選び直しました。ドラム 47 鍵は周波数を掃引する発振器と鍵別の固定シードのノイズから作り、`pack_drum_pcm.py` で ADPCM 化しました。ドラム専用の利得とベロシティ曲線は虹雫の生成器で設定します。音量測定と埋め込み音色の互換検査にはこのプロジェクトの C エンジンと自作の単音テストを使います。実機のデータ、測定値、録音、外部の音色バンクや曲は入力にしていません。
+両プロファイルとも `tools/gen_default_profile.py` の `tables()` を共通の定義とし、音量測定にはこのプロジェクトの C エンジンを使用します。`tools/audit_embedded.py` は自作の SMAF 単音テストで Classic と内蔵・ファイル版の虹雫を比較します。
 
 ## コード
 
@@ -47,5 +49,5 @@
 | `tools/gen_canon_game.py`、`examples/canon-game.mmf` | 上と同じ元のゲーム音楽風の編曲。コード進行と音型は `gen_canon_ringtone.py` と共通。16 分音符の旋律、構成、ドラム、パンとエクスプレッションとピッチベンドの動き、サスティンペダルの使い方は自作のスクリプトに書いてある。埋め込みの FM 音色 11 個（矩形波リード、FM ベル、エレクトリックピアノ、FM ベース、三角波ベース、パッドなど）のパラメータも自作で、ほかの音色データは使っていない。.mmf はスクリプトの出力で、MIT で配布する |
 | `tools/gen_canon_rock.py`、`examples/canon-rock.mmf` | 上と同じ元のロック編曲。コード進行と音型は `gen_canon_ringtone.py` と共有する。2 本のディストーション系ギターとベースが 1 小節目から 8 分音符ごとにコードの根音を同時に鳴らす 3 ピースバンドの編成（イントロとヴァースはパームミュート、サビは開放）と、8 ビートのドラム、音型に装飾（装飾音、ハンマリングオン、下降のラン）を入れたリード、4 周目のギターソロ（ベンドとトリル）の組み立ては、このファイルで書いた。利用者の依頼による |
 | `tools/gen_canon_altrock.py` | 上と同じ元のオルタナティブロック編曲（配布用 `.mmf` には含めない生成スクリプト）。コード進行と音型は `gen_canon_ringtone.py` と共有し、2 つのテンポ／アレンジ変種（`a` / `b`）のグルーヴ、ボイシング、ベースライン、ドラムパターン、構成は自作のスクリプトに書いてある |
-| `tools/gen_default_*.py`、`tools/audition_bank.py`、`tools/audit_bank.py`、`tools/bank_spec.py`、`tools/bank_voices.py`、`tools/fm_patch.py` | 自作。上のデータの生成器、聴くための MIDI の書き出し、音色バンクの測定と目標との照合、128 音色それぞれの目標（`bank_spec.py`）、オペレータ単位で書いた音色（`bank_voices.py`） |
+| `tools/gen_default_profile.py`、`tools/gen_classic*.py`、`tools/gen_builtin.py`、`tools/gen_nijishizuku.py`、`tools/audition_bank.py`、`tools/audit_bank.py`、`tools/bank_spec.py`、`tools/bank_voices.py`、`tools/fm_patch.py` | 自作。上のデータの生成器、聴くための MIDI の書き出し、音色バンクの測定と目標との照合、128 音色それぞれの目標（`bank_spec.py`）、オペレータ単位で書いた音色（`bank_voices.py`） |
 | `tools/pack_drum_pcm.py`、`tools/audit_drums.py`、`tools/drum_spec.py`、`tools/measure_drums.py`、`tools/profile_lib.py`、`tools/mss2wav.c`、`tools/mss_bench.c`、`tools/emu/` | 自作 |

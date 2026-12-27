@@ -1,4 +1,4 @@
-# 虹雫 / Nijishizuku
+# 内蔵の虹雫 / Nijishizuku
 
 2000 年代中盤から後半の携帯着メロをイメージした MSPF v4。ベルやエレピの高い倍音とスラップやシンセベースの低音を重ねても、打点が聞き取れるように設計しました。ステレオでの左右の配置は曲のパン指定で決まります。
 
@@ -6,23 +6,58 @@
 
 ## 埋め込み FM 音色との互換性
 
-虹雫で差し替えるのは GM 音色バンクとドラムです。SMAF に埋め込まれた FM 音色が参照する波形番号と各パラメーターの意味を保つため、共通の表と定数を `tools/gen_default_profile.py` の `tables()` から取得します。対象は波形、アタック・減衰時間、SL、FM ベロシティ、KSL・KSR、AM・LFO・DT、ピッチ、位相変調の倍率とシフト、フィードバックのシフト、同音再打、旧形式のマスターとドラム設定、埋め込み利得、出力利得です。
+虹雫と旧内蔵の Classic では GM 音色バンクとドラムが異なります。SMAF に埋め込まれた FM 音色が参照する波形番号と各パラメーターの意味を保つため、共通の表と定数を `tools/gen_default_profile.py` の `tables()` から取得します。対象は波形、アタック・減衰時間、SL、FM ベロシティ、KSL・KSR、AM・LFO・DT、ピッチ、位相変調の倍率とシフト、フィードバックのシフト、同音再打、旧形式のマスターとドラム設定、埋め込み利得、出力利得です。
 
-GM は正弦を基音や変調器に、第三倍音付き・軟飽和・位相歪みの波形を副音や音の芯に使い分けます。矩形と鋸歯はリードや弦の輪郭を出すために選びました。出力利得の変更で音量が不足する音色には、同位相のオペレータを重ねてから trim を適用します。ドラムは従来のサンプルと鍵別利得、専用ベロシティ曲線を維持し、出力利得との積が変わらないようドラム利得を Q12 で 7350 から 14019 に調整しました。
+GM は正弦を基音や変調器に、第三倍音付き・軟飽和・位相歪みの波形を副音や音の芯に使い分けます。矩形と鋸歯はリードや弦の輪郭を出すために選びました。音量が不足する音色には、同位相のオペレータを重ねてから trim を適用します。ドラム利得は Q12 で 14019、ドラムのベロシティ曲線は 1.43 乗です。
 
-`tools/audit_embedded.py` は MSPF v4 の共通部分を照合し、埋め込み FM 音色だけの SMAF を 24 kHz ステレオで既定・虹雫の両方で描画します。VM5 と MA-3 は無音指定を除く全 29 波形、MA-2 は WS が 3 ビットなので全 8 波形を、それぞれ 2・4 オペレータで検査します。各区間の発音と PCM 全体のバイト一致を確認します。GM やドラムも鳴る曲では、そのパートとミックス後のリミッターの影響で出力が変わります。
+`tools/audit_embedded.py` は MSPF v4 の共通部分を照合し、埋め込み FM 音色だけの SMAF を 24 kHz ステレオで描画し、Classic を基準に内蔵と `nijishizuku.mspf` の両方を検査します。VM5 と MA-3 は無音指定を除く全 29 波形、MA-2 は WS が 3 ビットなので全 8 波形を、それぞれ 2・4 オペレータで検査します。各区間の発音と PCM 全体のバイト一致を確認します。GM やドラムも鳴る曲では、そのパートとミックス後のリミッターの影響で出力が変わります。
 
 ## 使用と再生成
 
-リポジトリ直下で実行します。生成には Python 3、NumPy とビルド済みの mss2wav が必要です。生成時にも実行するドラム監査では `measure_drums.py` が SciPy の信号フィルターを使います。
+### Classic に戻す
+
+指定を省くと `mss_default_profile()` が内蔵の虹雫を返します。`nijishizuku.mspf` と `classic.mspf` はそれぞれ GM とドラムを含む自己完結した MSPF v4 です。**ドラムブロックを省いた別の MSPF は内蔵ドラムを使うため、今回の切り替えでドラムの音も変わります。**
+
+```sh
+build/mss2wav --rate 24000 --voices 16 --stereo examples/canon-synthpop.mmf nijishizuku.wav
+build/mss2wav --rate 24000 --voices 16 --stereo --profile profiles/classic.mspf examples/canon-synthpop.mmf classic.wav
+```
+
+C では `mss_create()` 直後、曲の読み込みや描画の前に次のように設定します。`bytes` は 4 バイト境界に置いた `classic.mspf` の全内容、`size` はバイト数です。`bytes` と `classic` の両方をシンセの使用終了まで保持してください。
+
+```c
+static mss_profile classic;
+if (mss_profile_parse(bytes, size, &classic) != MSS_OK ||
+    mss_set_profile(synth, &classic) != MSS_OK) {
+    return 1;
+}
+```
+
+### 内蔵ソースの再生成
+
+リポジトリ直下で実行します。Python 3、NumPy とビルド済みの `build/mss2wav` が必要です。ドラム監査と Classic の生成には SciPy、Classic の FM 測定には GCC も使います。
 
 ```sh
 cmake -S . -B build
 cmake --build build
-build/mss2wav --rate 24000 --voices 16 --stereo --profile profiles/nijishizuku.mspf examples/canon-synthpop.mmf out.wav
-python3 tools/gen_nijishizuku.py
-python3 tools/gen_nijishizuku.py --audit-only
+python3 tools/gen_builtin.py
+cmake --build build
+python3 tools/gen_builtin.py --check
+ctest --test-dir build --output-on-failure
 ```
+
+**内蔵ソースを更新するコマンドは `python3 tools/gen_builtin.py` です。** 仮の MSPF が `profiles/nijishizuku.mspf` と一致するときだけ、`src/gm_bank.c`、`src/profile_default.c`、`src/drum_pcm_*.inc` を更新します。`--check` は書き込まず、差があれば非ゼロで終了します。音色自体を変更する場合は、先に `python3 tools/gen_nijishizuku.py` で MSPF を再生成して監査します。
+
+### 監査と旧版の再生成
+
+```sh
+python3 tools/gen_nijishizuku.py --audit-only
+python3 tools/gen_classic.py
+python3 tools/audit_bank.py
+python3 tools/audit_drums.py
+```
+
+内蔵の GM とドラムは虹雫の監査で検査します。CTest の `builtin` が内蔵と MSPF の全設定と音源データの一致を確認します。`gen_classic.py` は `profiles/classic.mspf` を再生成します。`audit_bank.py` と `audit_drums.py` は引数を省くとこのファイルを読み、それぞれ Classic 用の `bank_spec.py` と `drum_spec.py` で判定します。
 
 ## 測定の目安
 
