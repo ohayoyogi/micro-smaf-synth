@@ -157,9 +157,15 @@ int main(void)
             v127 = peak_of(5, 100, 9, 38, 127);
 
         CHECK(NEAR(v20, 2.0 * v10, 0.08));
-        CHECK(NEAR(v70, v127, 0.02));
+        /* The two velocities can select different samples. Divide out each
+         * sample's peak using the new-class render and its known gain. */
+        const uint16_t *gain = mss_default_profile()->drum_vel_gain;
+        int new70 = peak_of(6, 100, 9, 38, 70), new127 = peak_of(6, 100, 9, 38, 127);
+
+        CHECK(new70 > 0 && new127 > 0);
+        CHECK(NEAR((double)v70 * gain[70] / new70, (double)v127 * gain[127] / new127, 0.02));
         /* the other class keeps the profile's curve: a harder hit is louder to the end */
-        CHECK(peak_of(6, 100, 9, 38, 127) > 1.3 * peak_of(6, 100, 9, 38, 100));
+        CHECK(NEAR(new127, peak_of(6, 100, 9, 38, 100) * (double)gain[127] / gain[100], 0.02));
     }
     /* without old_master in the profile, the old class is played like the others: v^2, the master Exclusive 07 */
     laws = 0;
