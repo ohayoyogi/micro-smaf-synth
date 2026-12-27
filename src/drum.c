@@ -4,7 +4,7 @@
 
 #include <string.h>
 
-/* The samples of keys 35 to 81 (tools/gen_default_drums.py, packed by tools/pack_drum_pcm.py): up to three velocity
+/* The samples of keys 35 to 81 (tools/gen_builtin.py): up to three velocity
  * layers per key; a key whose layers are alike has the same offset in all three. A layer of 0 nibbles is no sound. */
 const uint8_t mss_drum_pcm_data[] = {
 #include "drum_pcm_data.inc"
@@ -13,9 +13,8 @@ const uint32_t mss_drum_pcm_idx[DRUM_KEYS][3][2] = {
 #include "drum_pcm_idx.inc"
 };
 const uint16_t mss_drum_key_gain_q10[DRUM_KEYS] = {
-    1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024,
-    1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024,
-    1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024};
+#include "drum_pcm_gain.inc"
+};
 const uint16_t mss_drum_pcm_rate_hz[DRUM_KEYS] = {
 #include "drum_pcm_rate.inc"
 };
