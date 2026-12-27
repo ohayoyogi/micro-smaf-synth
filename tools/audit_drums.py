@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Measures the drum kit and checks it against the design in tools/drum_spec.py.
+"""Measures the Classic drum kit and checks it against the design in tools/drum_spec.py.
 
 usage: audit_drums.py [PROFILE.mspf | --drums DIR] [--table]
 
-Without arguments the tool checks the drum tables in src/ (the profile it builds has the built-in drum gain and
-key gains). With --drums DIR it checks the drum_pcm_*.inc files that tools/pack_drum_pcm.py wrote to DIR, and with
+Without arguments the tool checks profiles/classic.mspf. With --drums DIR it checks the drum_pcm_*.inc files that tools/pack_drum_pcm.py wrote to DIR, and with
 a profile file the drums of that profile. It renders one hit of every key through build/mss2wav and prints the
 keys and the relations of the kit that miss their ranges. The exit status is 1 when something fails.
 
@@ -27,11 +26,15 @@ def main():
     table = "--table" in args
     args = [a for a in args if a != "--table"]
     with tempfile.TemporaryDirectory() as tmp:
-        if args and not args[0].startswith("--"):
+        if not args:
+            profile = os.path.join(HERE, "..", "profiles", "classic.mspf")
+        elif not args[0].startswith("--"):
             profile = args[0]
         else:
             profile = os.path.join(tmp, "audit.mspf")
-            drums = args[1] if len(args) > 1 and args[0] == "--drums" else os.path.join(HERE, "..", "src")
+            if len(args) != 2 or args[0] != "--drums":
+                raise SystemExit(__doc__)
+            drums = os.path.abspath(args[1])
             subprocess.check_call([sys.executable, os.path.join(HERE, "gen_default_profile.py"), "--blob", profile,
                                    "--drums", drums], stdout=subprocess.DEVNULL, cwd=os.path.join(HERE, ".."))
         m = measure_drums.measure(profile, 100, sorted(drum_spec.SPEC))

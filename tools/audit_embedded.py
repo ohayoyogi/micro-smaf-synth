@@ -1,13 +1,12 @@
 # SPDX-License-Identifier: MIT
-"""Compare embedded-only SMAF test tones with the compiled default profile."""
+"""Compare embedded-only SMAF test tones with Classic as the independent baseline."""
 import subprocess
 import tempfile
 import wave
 from pathlib import Path
 
-from gen_default_profile import tables
 from gen_voice_probe import chunk, crc16, op, voice_bytes, vlq
-from profile_lib import SILENT, write_blob
+from profile_lib import SILENT
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -77,8 +76,7 @@ def common(blob):
 def audit_embedded(profile):
     failures = []
     with tempfile.TemporaryDirectory() as tmp:
-        ref = Path(tmp)/'reference.mspf'
-        write_blob(ref, **tables())
+        ref = ROOT/'profiles/classic.mspf'
         if common(ref.read_bytes()) != common(Path(profile).read_bytes()):
             failures.append('shared MSPF tables or constants differ')
         mobile = {}
@@ -87,7 +85,7 @@ def audit_embedded(profile):
                 mid = Path(tmp)/f'{fmt}-{count}.mmf'
                 data, n = probe(fmt, count)
                 mid.write_bytes(data)
-                baseline = pcm(mid)
+                baseline = pcm(mid, ref)
                 if fmt == 'VM5':
                     mobile[count] = baseline
                 elif fmt == 'MA-3' and baseline != mobile[count]:
@@ -95,7 +93,8 @@ def audit_embedded(profile):
                 stride = 120*4*24*4  # 4 ms ticks, stereo signed 16-bit
                 if not all(any(baseline[i*stride:i*stride+stride//2]) for i in range(n)):
                     failures.append(f'{mid.name} silent segment')
-                if baseline != pcm(mid, profile):
-                    failures.append(f'{mid.name} PCM differs')
+                for name, path in [('built-in', None), ('Nijishizuku', profile)]:
+                    if baseline != pcm(mid, path):
+                        failures.append(f'{mid.name} {name} PCM differs from Classic')
                 print('embedded', fmt, count, n)
     return failures

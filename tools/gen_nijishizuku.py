@@ -10,7 +10,7 @@ import numpy as np
 from audit_embedded import audit_embedded
 from audit_nijishizuku import RATE, RINGING_KEYS, continuity, drum_timing, duplicates, probes, sustained
 from nijishizuku_voices import V
-from gen_default_bank import bank_bytes
+from gen_classic_bank import bank_bytes
 from measure_drums import measure
 from pack_drum_pcm import encode, pack
 from gen_default_profile import tables as default_tables

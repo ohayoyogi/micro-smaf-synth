@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Target specification of the built-in General MIDI voice bank of micro-smaf-synth.
+"""Target specification of the Classic General MIDI voice bank of micro-smaf-synth.
 
 Each entry says what program N should sound like and gives measurable ranges in the terms of
 tools/audit_bank.measure() (note 60, velocity 100, 1 s gate unless noted).  The targets come from generic
@@ -706,7 +706,7 @@ def check_spec(prog, d):
 
 
 # Feasibility proofs: for every program that the bank of 2026-11-27 misses, one patch (serialised as by
-# gen_default_bank.encode, trim 0) that was measured inside every range above.  They prove that the ranges can be
+# gen_classic_bank.encode, trim 0) that was measured inside every range above.  They prove that the ranges can be
 # reached; they are not tuned for loudness, key scaling across the range or musical taste, so treat them as a
 # starting point, not as the answer.  The other programs pass with the patch of that bank.
 

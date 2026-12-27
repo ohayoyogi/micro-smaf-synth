@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Voices that are written out operator by operator instead of by a family recipe.
 
-Each entry replaces the patch that the family function of tools/gen_default_bank.py gives for its program.
+Each entry replaces the patch that the family function of tools/gen_classic_bank.py gives for its program.
 The targets of the voices are in tools/bank_spec.py; tools/audit_bank.py checks them.
 """
 from fm_patch import op, patch
