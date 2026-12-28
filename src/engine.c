@@ -141,6 +141,32 @@ void engine_reset_channels(struct mss_synth *s)
     s->chan[MSS_TONE_CH].gain = channel_gain(&s->chan[MSS_TONE_CH]);
 }
 
+/*
+ * The clip starts over: the channels go back to their defaults, and what still rings from the pass before keeps the
+ * level, the pan and the pitch it had, whatever the clip sets up at its start.
+ */
+void engine_new_pass(struct mss_synth *s)
+{
+    for (int i = 0; i < s->nvoices; ++i) {
+        voice *v = &s->voices[i];
+
+        if (v->active && !v->tail && v->ch != MSS_TONE_CH) {
+            v->tail = 1;
+            v->tail_gain = s->chan[v->ch].gain;
+            v->tail_pan = s->chan[v->ch].pan;
+        }
+    }
+    for (int i = 0; i < MSS_DRUMS; ++i) {
+        drum_voice *d = &s->drums[i];
+
+        if (d->active && !d->tail) {
+            d->tail = 1;
+            d->tail_gain = s->chan[9].gain;
+        }
+    }
+    engine_reset_channels(s);
+}
+
 void engine_reset(struct mss_synth *s)
 {
     for (int i = 0; i < s->nvoices; ++i) {
@@ -474,7 +500,7 @@ static void retune(struct mss_synth *s, int ch)
     for (int i = 0; i < s->nvoices; ++i) {
         voice *v = &s->voices[i];
 
-        if (v->active && v->ch == ch) {
+        if (v->active && !v->tail && v->ch == ch) {
             for (int k = 0; k < v->patch->n_ops; ++k) {
                 v->op[k].inc = op_inc(s, c, v->pitch, &v->patch->op[k]);
             }
@@ -931,12 +957,18 @@ MSS_HOT void engine_block(struct mss_synth *s, int16_t outl[MSS_BLOCK], int16_t 
             v->active = 0;
             continue;
         }
-        if (outr != NULL && s->chan[v->ch].pan != 64) {
-            memset(tmp, 0, sizeof tmp);
-            render_voice(v, s->prof, tmp, s->chan[v->ch].gain);
-            add_panned(pl, pr, tmp, s->chan[v->ch].pan);
-        } else {
-            render_voice(v, s->prof, acc, s->chan[v->ch].gain);
+        {
+            const channel *c = &s->chan[v->ch];
+            uint32_t gain = v->tail ? v->tail_gain : c->gain;
+            int pan = v->tail ? v->tail_pan : c->pan;
+
+            if (outr != NULL && pan != 64) {
+                memset(tmp, 0, sizeof tmp);
+                render_voice(v, s->prof, tmp, gain);
+                add_panned(pl, pr, tmp, pan);
+            } else {
+                render_voice(v, s->prof, acc, gain);
+            }
         }
     }
     {

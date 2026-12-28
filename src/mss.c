@@ -215,13 +215,14 @@ void mss_reset_clip(struct mss_synth *s)
     emb_reset(s);
     pcm_reset(s);
     engine_reset_channels(s);
+    s->new_pass = 0;
 }
 
 static void rewind_clip(mss_synth *s)
 {
     engine_release_all(s);
     pcm_stop(s);
-    engine_reset_channels(s);
+    s->new_pass = 1;
     s->cursor = 0;
     s->frame = 0;
     atomic_store_explicit(&s->position_frames, 0, memory_order_relaxed);
@@ -239,8 +240,7 @@ static void apply_commands(mss_synth *s)
         case CMD_START:
             if (s->loaded) {
                 if (s->cursor >= s->nevents) {
-                    rewind_clip(s);
-                    engine_reset(s);
+                    rewind_clip(s); /* the last pass rings out under the new one */
                 }
                 s->playing = 1;
                 s->loops_left = c->a;
@@ -273,6 +273,12 @@ static void apply_commands(mss_synth *s)
 
 static void run_sequencer(mss_synth *s)
 {
+    int wrapped = 0;
+
+    if (s->new_pass) {
+        s->new_pass = 0;
+        engine_new_pass(s);
+    }
     while (s->cursor < s->nevents && s->events[s->cursor].frame <= s->frame) {
         const mss_event *e = &s->events[s->cursor++];
 
@@ -287,12 +293,16 @@ static void run_sequencer(mss_synth *s)
             }
             s->cursor = 0;
             s->frame -= e->frame; /* keep the remainder so that the loop is seamless */
-            engine_reset_channels(s); /* every pass starts from the default channel state */
+            engine_new_pass(s); /* every pass starts from the default channel state */
+            if (!wrapped) {
+                wrapped = 1;
+                continue; /* the first events of the new pass belong to this block */
+            }
         } else {
             s->playing = 0;
             atomic_store_explicit(&s->finished, 1, memory_order_release);
         }
-        break; /* at most one wrap per block, even for an empty clip */
+        break; /* the events of one pass at most, even for an empty clip */
     }
 }
 
