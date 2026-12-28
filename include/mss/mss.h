@@ -256,6 +256,9 @@ int mss_play_tone(mss_synth *s, int note, int duration_ms, int volume);
 
 /* loop_count: 1 plays once, n plays n times, -1 repeats until mss_stop(). */
 int mss_start(mss_synth *s, int loop_count);
+/* How many times a clip has reached its end since mss_create(), the last pass of mss_start() included. It only
+ * counts up (modulo 2^32), so a player that reports every pass takes the difference to the count it saw before. */
+uint32_t mss_passes(const mss_synth *s);
 int mss_stop(mss_synth *s);
 int mss_rewind(mss_synth *s);
 int mss_set_volume(mss_synth *s, int level); /* 0..100 */

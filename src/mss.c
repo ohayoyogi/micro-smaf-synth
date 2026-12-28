@@ -218,6 +218,11 @@ void mss_reset_clip(struct mss_synth *s)
     s->new_pass = 0;
 }
 
+uint32_t mss_passes(const mss_synth *s)
+{
+    return s != NULL ? atomic_load_explicit(&s->passes, memory_order_acquire) : 0;
+}
+
 static void rewind_clip(mss_synth *s)
 {
     engine_release_all(s);
@@ -287,6 +292,8 @@ static void run_sequencer(mss_synth *s)
             continue;
         }
         engine_release_all(s);
+        /* a load and a store: this thread is the only writer, and Cortex-M0+ has no atomic add */
+        atomic_store_explicit(&s->passes, atomic_load_explicit(&s->passes, memory_order_relaxed) + 1u, memory_order_release);
         if (s->loops_left == -1 || s->loops_left > 1) {
             if (s->loops_left > 1) {
                 --s->loops_left;

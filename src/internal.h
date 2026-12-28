@@ -141,6 +141,7 @@ struct mss_synth {
     atomic_uint tail; /* advanced by the render thread */
     atomic_int finished;
     atomic_uint position_frames;
+    atomic_uint passes; /* ends of the clip reached since mss_create */
 
     /* written by the control thread while no clip is running */
     mss_patch *patches; /* MSS_PATCH_PROGRAMS entries in the bulk region */

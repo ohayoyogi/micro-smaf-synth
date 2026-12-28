@@ -69,12 +69,15 @@ static void test_loop_count(void)
     mss_start(s, 3);
     render_ms(s, 2900);
     CHECK(!mss_finished(s));
+    CHECK(mss_passes(s) == 2);
     render_ms(s, 300);
     CHECK(mss_finished(s));
+    CHECK(mss_passes(s) == 3);
 
     mss_start(s, -1);
-    render_ms(s, 5000);
+    render_ms(s, 5050);
     CHECK(!mss_finished(s));
+    CHECK(mss_passes(s) == 8); /* it keeps counting over a new start */
     mss_stop(s);
     render_ms(s, 100);
     CHECK(mss_finished(s) == 0); /* stop is not the end of the clip */
