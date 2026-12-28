@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""What each General MIDI drum key of a kit should sound like, as ranges of the metrics of
+"""What each Classic GM drum key should sound like, as ranges of the metrics of
 tools/measure_drums.py (one hit per key at velocity 100, channel volume 100), plus the relations of a kit.
 
     import drum_spec, measure_drums
@@ -21,7 +21,7 @@ Design principles
   * Punch before loudness.  A hit keeps its transient: ab_db (0-10 ms over 30-100 ms) has a floor per instrument.
     A limiter or a raised tail that buys loudness by squashing the attack fails here (a hit with its transient
     has 6-14 dB, a squashed tom ~0-2 dB).
-  * Levels are judged as heard, at the default drum gain of the library (4 times): lk_db is the K-weighted RMS of 0-100 ms, and the relations of the kit use it.  An
+  * Levels are judged as heard, at the Classic drum gain (4 times): lk_db is the K-weighted RMS of 0-100 ms, and the relations of the kit use it.  An
     unweighted RMS would count a long sub-bass tail as loud and a short transient (the snare) as quiet.  hp_db (150 Hz
     high-pass) stands for a small speaker: the bass drum must not vanish there.
   * Each instrument is judged on what the listener hears: onset (attack_ms, ab_db), pitch (f_early, f_late,

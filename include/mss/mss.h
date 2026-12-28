@@ -182,7 +182,10 @@ typedef struct mss_profile {
     uint16_t old_drum_ceiling_q15;
 } mss_profile;
 
-/* The profile compiled into the library. */
+/* The built-in Nijishizuku profile, equivalent to profiles/nijishizuku.mspf.
+ * To use the previous built-in sound, parse profiles/classic.mspf and call
+ * mss_set_profile immediately after mss_create. Keep both the parsed struct
+ * and its backing bytes alive for the life of the synthesiser. */
 const mss_profile *mss_default_profile(void);
 
 /*
@@ -204,7 +207,7 @@ const mss_profile *mss_default_profile(void);
  *   33988   dt_q20         4 x u16
  *   33996   am_gain        5 x 33 x u16, then 2 zero bytes
  *   34328   the length of the voice bank (u32), then the bank itself (0 = none), then 0..3 zero bytes up to a multiple of 4
- *   then    the length of the drum block (u32; 0 = the drums built into the library), then the block:
+ *   then    the length of the drum block (u32; 0 = use built-in Nijishizuku drums, so older drumless files change sound), then the block:
  *             clip     u32, the drum_clip
  *             rate_hz  47 x u16 (keys 35..81), 2 zero bytes
  *             key_gain 47 x u16 (drum_key_gain_q10), 2 zero bytes
@@ -253,6 +256,9 @@ int mss_play_tone(mss_synth *s, int note, int duration_ms, int volume);
 
 /* loop_count: 1 plays once, n plays n times, -1 repeats until mss_stop(). */
 int mss_start(mss_synth *s, int loop_count);
+/* How many times a clip has reached its end since mss_create(), the last pass of mss_start() included. It only
+ * counts up (modulo 2^32), so a player that reports every pass takes the difference to the count it saw before. */
+uint32_t mss_passes(const mss_synth *s);
 int mss_stop(mss_synth *s);
 int mss_rewind(mss_synth *s);
 int mss_set_volume(mss_synth *s, int level); /* 0..100 */

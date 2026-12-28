@@ -31,6 +31,10 @@ AddressSanitizer / UBSan を有効にしてテストする場合は、`-DMSS_SAN
 build/mss2wav [--rate HZ] [--voices N] [--stereo] [--profile FILE.mspf] in.mid|in.mmf out.wav
 ```
 
+既定の音源は [虹雫 / Nijishizuku](profiles/README.md) です。旧内蔵音源に戻すには `--profile profiles/classic.mspf` を指定します。ドラムを含まない MSPF は内蔵ドラムを使うため、今回の切り替えでドラムの音も変わります。
+
+C API では `mss_create()` 直後に Classic を `mss_profile_parse()` で読み、`mss_set_profile()` で設定します。[使用例と再生成手順](profiles/README.md#使用と再生成)も参照してください。
+
 ---
 
 ## できること
@@ -39,7 +43,7 @@ build/mss2wav [--rate HZ] [--voices N] [--stereo] [--profile FILE.mspf] in.mid|i
 |---|---|
 | **FM 音源** | 2 オペレータ（2 接続）／4 オペレータ（6 接続）、32 波形（矩形波・鋸歯波は 24 次高調波まで帯域制限）、GM 128 音色の既定バンク、音色差し替え（`mss_set_patch` / `mss_load_voices`） |
 | **変調・表現** | AM（LFO 4 段階・深さ 4 段階）、デチューン（`dt`）、キースケール（KSL / KSR）、サスティンペダル（CC 64）、ボリューム（CC 7）、エクスプレッション（CC 11）、定電力パン（CC 10、ステレオ時）、ピッチベンド（既定 ±2 半音、RPN 0 で ±24 半音まで） |
-| **ドラム** | MIDI チャンネル 10（GM キー 35〜81）。4 ビット ADPCM サンプル再生（24 kHz／低域キーは 12 kHz、約 279 KiB）、ハイハットチョーク対応 |
+| **ドラム** | MIDI チャンネル 10（GM キー 35〜81）。4 ビット ADPCM サンプル再生（全鍵 24 kHz、約 266 KiB）、ハイハットチョーク対応 |
 | **Standard MIDI File** | Format 0 / 1、ランニングステータス、テンポ変更メタイベント（`FF 51`） |
 | **SMAF（`.mmf`）** | Handy Phone Standard（Format 0）と Mobile Standard（Format 1 Huffman / Format 2）の Score Track、Start / Stop Point、埋め込み FM 音色（VM5 / MA-3 / MA-2、最大 64 個）、PCM Audio Track（`ATR`）および Stream PCM（`Mtsp` の `Mwa`）の 4 ビット ADPCM モノラル再生 |
 | **MMAPI トーン列** | JSR-135 `ToneControl`（`mss_load_tone_seq`）。`VERSION 1`、`TEMPO`、`RESOLUTION`、`SET_VOLUME`、`REPEAT`、`BLOCK_START` / `BLOCK_END` / `PLAY_BLOCK`（入れ子 8 段・展開上限 2^20 ステップ）、休符 |
@@ -107,7 +111,7 @@ int play_example(const uint8_t *song_data, size_t song_len)
 | `fast` 領域（RAM） | 数 KiB（16 声構成） | 描画ループで毎回参照。`mss_memory_needed()` で正確な値を取得 |
 | `bulk` 領域（RAM） | 最小約 11.2 KiB ＋ 曲データ | 音色表＋埋め込み音色枠＋展開済みイベント（8 B / イベント）＋ SMAF PCM 波形。実機サンプルでは 192 KiB を確保 |
 | 読み込み時スタック | 約 8 KiB（SMAF 読み込み時） | マイコンのタスク／コアのスタックサイズ設定に注意 |
-| 内蔵データ（Flash） | 約 299 KiB | ドラム ADPCM＋表 約 260 KiB ＋ 既定プロファイル約 33.5 KiB ＋ GM 音色バンク約 2.8 KiB ＋ 基礎表約 2.9 KiB（コード除く） |
+| 内蔵データ（Flash） | 約 305.7 KiB | Cortex-M33 向けの定数データ 313,036 バイト。旧内蔵は 324,831 バイト。[測定条件](docs/design-notes.md#フラッシュ使用量) |
 
 ---
 
@@ -182,9 +186,10 @@ SOURCES += $(MSS_SOURCES)
 | 分類 | 主なファイル |
 |---|---|
 | **ホスト変換・計測** | `mss2wav.c`（SMF / SMAF → WAV 変換）、`mss_bench.c`（ホスト処理時間計測）、`emu/`（Unicorn による Cortex-M0+ / M33 サイクル数見積り） |
-| **テーブル・データ生成** | `gen_tables.py`（`src/tables.c`）、`gen_default_profile.py`（`src/profile_default.c` / `.mspf`）、`profile_lib.py`、`gen_default_drums.py`・`pack_drum_pcm.py`（ドラム ADPCM） |
-| **ドラムの検査** | `audit_drums.py`（全鍵を 1 打ずつ描画して仕様と照合）、`drum_spec.py`（鍵ごとの設計と範囲）、`measure_drums.py`（測定値の定義） |
-| **GM 音色バンク設計・監査** | `gen_default_bank.py`、`gen_gm_bank.py`（`src/gm_bank.c`）、`fm_patch.py`、`bank_spec.py`（128 音色の目標仕様）、`bank_voices.py`（個別音色定義）、`audit_bank.py`（自動監査）、`audition_bank.py`（試聴用 MIDI 生成）、`gen_voice_probe.py`（埋め込み音色検証用 `.mmf`） |
+| **内蔵データ生成** | `gen_builtin.py`（`--check` で照合）、`gen_default_profile.py`（共通表）、`gen_gm_bank.py`、`gen_tables.py`（基礎表） |
+| **虹雫の生成・監査** | `gen_nijishizuku.py`、`nijishizuku_voices.py`、`audit_nijishizuku.py`、`audit_embedded.py` |
+| **Classic の生成・監査** | `gen_classic.py`、`gen_classic_bank.py`、`gen_classic_drums.py`、`audit_bank.py`、`bank_spec.py`、`audit_drums.py`、`drum_spec.py` |
+| **試聴・計測** | `audition_bank.py`、`gen_voice_probe.py`、`measure_drums.py` |
 | **サンプル曲生成** | `gen_canon_ringtone.py`、`gen_canon_synthpop.py`、`gen_canon_lofi.py`、`gen_canon_game.py`、`gen_canon_rock.py`、`gen_canon_altrock.py` |
 
 ---

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Measures the voice bank and checks it against the targets of its design.
+"""Measure Classic GM patches against the Classic targets.
 
-usage: audit_bank.py BANK.msvb [--table] [--programs 0,1,8-15] [--diff OLD.msvb]
+usage: audit_bank.py [classic.mspf | BANK.msvb] [--table] [--programs 0,1,8-15] [--diff OLD.msvb]
 
 For every program the tool renders note 60 at velocity 100 (and notes 36, 84 and 96) with the library built
 from src/, measures the spectrum and the envelope, and prints the programs that miss the targets of their family.
@@ -19,7 +19,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bank_spec  # noqa: E402
-import gen_default_bank as g  # noqa: E402
+import gen_classic_bank as g  # noqa: E402
 
 R = g.RATE
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -28,7 +28,7 @@ FAMILY = ["piano", "chromatic", "organ", "guitar", "bass", "strings", "ensemble"
 
 
 def decode(data):
-    """The inverse of gen_default_bank.bank_bytes: {program: patch dict}."""
+    """The inverse of gen_classic_bank.bank_bytes: {program: patch dict}."""
     assert data[:6] == b"MSVB\x01\x00"
     n = struct.unpack("<H", data[6:8])[0]
     pos, out = 8, {}
@@ -243,13 +243,19 @@ def band_distance(pa, pb):
     return float(np.sqrt(((pa - pb) ** 2).mean()))
 
 
+def load_bank(path):
+    with open(path, "rb") as f:
+        data = f.read()
+    if data.startswith(b"MSPF"):
+        size = struct.unpack_from("<I", data, 34328)[0]
+        data = data[34332:34332+size]
+    return decode(data)
+
+
 def main():
     args = sys.argv[1:]
-    if not args:
-        print(__doc__)
-        return 2
-    path = args.pop(0)
-    bank = decode(open(path, "rb").read())
+    path = args.pop(0) if args and not args[0].startswith("--") else os.path.join(g.ROOT, "profiles", "classic.mspf")
+    bank = load_bank(path)
     sel = list(range(128))
     show_table = "--table" in args
     status = 0
@@ -259,13 +265,12 @@ def main():
             a, _, b = part.partition("-")
             sel += list(range(int(a), int(b or a) + 1))
     if "--diff" in args:
-        old = decode(open(args[args.index("--diff") + 1], "rb").read())
+        old = load_bank(args[args.index("--diff") + 1])
         changed = [p for p in range(128) if g.encode(old[p]) != g.encode(bank[p])]
         print("changed programs:", ",".join(map(str, changed)) or "none")
         return status
     CURRENT.update(bank)
-    g.build_lib("/tmp/libmss_default_bank.so")
-    m = g.Meter("/tmp/libmss_default_bank.so")
+    m = g.classic_meter()
     meas = {p: measure(m, bank[p]) for p in sel}
     fails = 0
     for p in sel:

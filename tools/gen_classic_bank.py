@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Writes the voice bank that is compiled into the library: 128 General MIDI programs, designed here.
+"""Writes the Classic voice bank: 128 General MIDI programs, designed here.
 
-usage: gen_default_bank.py OUT.msvb [--report]
+usage: gen_classic_bank.py OUT.msvb [--report]
 
 Every patch is a design choice of this project, built from the usual FM recipes (a modulator whose depth
 decays for a plucked sound, a stack of carriers for an organ, two detuned pairs for strings and pads) and
@@ -17,6 +17,7 @@ import os
 import struct
 import subprocess
 import sys
+import tempfile
 
 import numpy as np
 
@@ -514,10 +515,17 @@ def pair_detune(p):
             p["ops"][mo]["dt"] = p["ops"][car]["dt"]
 
 
+def classic_meter():
+    # The Classic and Nijishizuku FM tables are shared. Each probe installs
+    # its own patch before playing a tone, bypassing the compiled GM bank.
+    with tempfile.TemporaryDirectory() as tmp:
+        lib = os.path.join(tmp, "meter.so")
+        build_lib(lib)
+        return Meter(lib)
+
+
 def normalise(patches, report=False):
-    lib = "/tmp/libmss_default_bank.so"
-    build_lib(lib)
-    m = Meter(lib)
+    m = classic_meter()
     for prog, p in enumerate(patches):
         p["trim"] = 0
         import bank_voices

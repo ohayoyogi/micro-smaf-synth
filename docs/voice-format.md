@@ -88,7 +88,7 @@ FM 音色の声は離鍵まで持続するため、減衰型／持続型を切�
 
 ## 2. 既定のプロファイル
 
-ライブラリに組み込んである既定値です（`tools/gen_default_profile.py` が `src/profile_default.c` を生成）。すべてこのプロジェクトの設計値で、他機器の測定や表からは取っていません。
+既定は虹雫（`profiles/nijishizuku.mspf`）です。`tools/gen_builtin.py` が内蔵データを生成します。すべてこのプロジェクトの設計値で、他機器の測定や表からは取っていません。
 
 | 項目 | 既定プロファイルの値 |
 |---|---|
@@ -101,8 +101,10 @@ FM 音色の声は離鍵まで持続するため、減衰型／持続型を切�
 | **LFO 周波数** | `lfo = 0..3` で **1 / 2 / 4 / 7 Hz**（発音ごとに位相 0 から開始） |
 | **AM 深さ** | dB 上の三角波。`am = 1..4` の頂点減衰は **1.5 / 3 / 6 / 12 dB** |
 | **DT（デチューン）** | `dt = 1, 2, 3` で **+2 / +4 / +8 セント**、`dt = 5, 6, 7` で **−2 / −4 / −8 セント**（`0, 4` は 0） |
-| **音高・各種利得** | A4 = 440 Hz の平均律（`pitch_q16 = 65536`）。埋め込み音色利得・出力利得は等倍、ドラム利得は 3 倍 |
-| **ベロシティ曲線** | FM は `(v / 127)^2`、ドラムは `(v / 127)^1.5` |
+| **音高・各種利得** | A4 = 440 Hz の平均律（`pitch_q16 = 65536`）。埋め込み音色利得・出力利得は等倍、ドラム利得は 14019 / 4096 倍 |
+| **ベロシティ曲線** | FM は `(v / 127)^2`、ドラムは `(v / 127)^1.43` |
+
+旧内蔵の Classic は FM の表と定数を虹雫と共有し、GM バンクとドラムが異なります。Classic のドラム利得は 4 倍、ベロシティは 1.5 乗です。ドラムブロックを省いた MSPF は内蔵の虹雫のサンプル・鍵別設定を参照するので、旧版とはドラムの音が変わります。旧内蔵の音を保つには [Classic の完全版](../profiles/README.md) を指定してください。
 
 ### 既定プロファイルの 32 波形（`wave` 0〜31）
 
@@ -223,8 +225,7 @@ SMAF の Setup Data チャンク（`Mtsu`）およびシーケンス中の Exclu
 ## 5. 関連ツール
 
 - `tools/gen_tables.py`: 正弦・周波数・TL・`trim`・ピッチベンド表を `src/tables.c` へ生成
-- `tools/gen_default_profile.py`: 既定プロファイルを `src/profile_default.c`（または `--blob` で `.mspf`）へ生成
-- `tools/gen_default_bank.py` / `tools/gen_gm_bank.py`: 既定の GM 128 音色を設計・音量正規化して `src/gm_bank.c` へ生成
-- `tools/audit_bank.py` / `tools/audition_bank.py`: 音色バンクの定量監査と試聴用 MIDI 書き出し
-- `tools/gen_default_drums.py` / `tools/pack_drum_pcm.py`: 既定ドラム（キー 35〜81）を合成し 4 ビット ADPCM テーブル化
+- `tools/gen_builtin.py` は共通の `gen_default_profile.tables()` と虹雫のバンク・ドラムから内蔵ソースを生成します。
+- `tools/gen_nijishizuku.py --audit-only` は虹雫の GM・ドラムと埋め込み FM の互換性を調べます。
+- `tools/gen_classic.py` は旧内蔵を再生成します。`tools/audit_bank.py` と `tools/audit_drums.py` は Classic 用です。
 - `tools/gen_voice_probe.py`: 埋め込み音色の各フィールドを 1 つずつ変えて鳴らす検証用 `.mmf` と `manifest.json` を生成

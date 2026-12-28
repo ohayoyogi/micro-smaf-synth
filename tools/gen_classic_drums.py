@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Writes the drum sample bank that is compiled into the library: 47 keys (35 to 81), synthesised here.
+"""Writes the Classic drum sample bank: 47 keys (35 to 81), synthesised here.
 
-usage: gen_default_drums.py OUTDIR [--rate 48000]
+usage: gen_classic_drums.py OUTDIR [--rate 48000]
 
 Every sound is built from a few oscillators and filtered noise with an exponential envelope, by the recipes
 below (a pitch sweep for a kick or a tom, noise plus a tone for a snare, inharmonic partials plus high noise

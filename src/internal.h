@@ -68,6 +68,8 @@ typedef struct {
     uint32_t lfo_ph;
     int16_t fb0, fb1, fb2a, fb2b;
     uint8_t active, ch, note, pitch, released, held, cmask;
+    uint8_t tail, tail_pan; /* tail: rings on from an earlier pass, at the level and pan its channel had then */
+    uint16_t tail_gain;     /* Q15 */
     op_state op[4];
 } voice;
 
@@ -98,6 +100,8 @@ typedef struct {
     uint32_t n, end_n, ramp_n, choke_at; /* frames since the start, the end, a 2 ms fade, the choke */
     uint32_t vel_gain; /* Q15 */
     uint8_t active, key, choked;
+    uint8_t tail; /* as in voice */
+    uint16_t tail_gain;
     adpcm_stream adpcm;
 } drum_voice;
 
@@ -137,6 +141,7 @@ struct mss_synth {
     atomic_uint tail; /* advanced by the render thread */
     atomic_int finished;
     atomic_uint position_frames;
+    atomic_uint passes; /* ends of the clip reached since mss_create */
 
     /* written by the control thread while no clip is running */
     mss_patch *patches; /* MSS_PATCH_PROGRAMS entries in the bulk region */
@@ -157,6 +162,7 @@ struct mss_synth {
     /* render thread only */
     int playing;
     int loops_left;
+    int new_pass; /* the clip is at its start: the next block resets the channels before the first events */
     int volume;
     uint8_t master_set; /* a master-volume Exclusive has arrived */
     uint8_t master_v;
@@ -287,6 +293,7 @@ uint16_t mss_coef_q15(uint32_t block_us, uint32_t tau);
 void engine_init(struct mss_synth *s);
 void engine_reset(struct mss_synth *s);
 void engine_reset_channels(struct mss_synth *s);
+void engine_new_pass(struct mss_synth *s);
 void engine_release_all(struct mss_synth *s);
 void engine_dispatch(struct mss_synth *s, const mss_event *e);
 void engine_tone(struct mss_synth *s, int note, int duration_ms, int volume);
