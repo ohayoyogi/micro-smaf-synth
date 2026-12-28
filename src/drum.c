@@ -133,7 +133,7 @@ MSS_HOT void drum_block(struct mss_synth *s, int32_t acc[MSS_BLOCK])
 {
     for (int i = 0; i < MSS_DRUMS; ++i) {
         if (s->drums[i].active) {
-            render_pcm_drum(&s->drums[i], s->prof, acc, s->chan[9].gain);
+            render_pcm_drum(&s->drums[i], s->prof, acc, s->drums[i].tail ? s->drums[i].tail_gain : s->chan[9].gain);
         }
     }
 }
