@@ -20,8 +20,17 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 # 300 ms RMS by GM family, in program order.
-TARGET = (2116, 2034, 1868, 1610, 2366, 1909, 1743, 2034,
+TARGET = (2116, 2034, 1868, 2116, 1880, 1909, 1743, 2034,
           2017, 1992, 2200, 1577, 1784, 1992, 1262, 1452)
+
+
+# Keep low distorted chords audible against the bass and tame the saw
+# lead's strong upper harmonics without changing the other lead programs.
+OVERRIDES = {29: 2270, 30: 2270, 81: 1748}
+
+
+def target_rms(program):
+    return OVERRIDES.get(program, TARGET[program//8])
 
 
 # Resonator Hz, exponential time constant in ms, noise mix. In GM key order.
@@ -89,7 +98,7 @@ def audit(profile):
     x = probes(profile)
     for i, rms in enumerate(levels(x)):
         f = i//8
-        target = TARGET[f]
+        target = target_rms(i)
         label = f'GM{i}'
         for value in rms:
             check(label+' RMS', value/target, .55, 1.55)
@@ -136,7 +145,7 @@ def profile_data():
         draft = Path(tmp)/'draft.mspf'
         write_blob(draft, gm_bank=bank_bytes(bank), **params)
         for i, rms in enumerate(levels(probes(draft))):
-            trim = 24*np.log2(TARGET[i//8]/np.median(rms))
+            trim = 24*np.log2(target_rms(i)/np.median(rms))
             bank[i]['trim'] = int(np.clip(round(trim), -96, 0))
     return dict(gm_bank=bank_bytes(bank), **params)
 
