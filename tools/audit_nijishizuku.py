@@ -17,18 +17,18 @@ RATE = 24000
 RELEASE_MS = (440, 480, 380, 400, 310, 490, 490, 420, 410, 410, 380, 540, 520, 430, 380, 480)
 
 
-def render_notes(profile, notes, gate, rest):
+def render_notes(profile, notes, gate, rest, rate=RATE):
     # 960 ticks per second. CC120 prevents a previous release entering the FFT.
     events = bytearray()
     for program, key in notes:
         events.extend([0, 0xc0, program, 0, 0x90, key, 100])
         events.extend(vlq(gate) + bytes([0x80, key, 0]) + vlq(rest) + bytes([0xb0, 120, 0]))
     events.extend(b'\0\xff\x2f\0')
-    frames = (gate + rest) * RATE // 960
+    frames = (gate + rest) * rate // 960
     with tempfile.TemporaryDirectory() as tmp:
         mid, wav = Path(tmp)/'probe.mid', Path(tmp)/'probe.wav'
         mid.write_bytes(b'MThd'+struct.pack('>IHHH', 6, 0, 1, 480)+b'MTrk'+struct.pack('>I', len(events))+events)
-        subprocess.run([ROOT/'build/mss2wav', '--rate', str(RATE), '--profile', profile, mid, wav],
+        subprocess.run([ROOT/'build/mss2wav', '--rate', str(rate), '--profile', profile, mid, wav],
                        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         with wave.open(str(wav)) as w:
             return np.frombuffer(w.readframes(len(notes)*frames), '<i2').reshape(len(notes), frames)
