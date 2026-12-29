@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
+from audit_balance import audit_balance
 from audit_embedded import audit_embedded
 from audit_nijishizuku import RATE, RINGING_KEYS, continuity, drum_timing, duplicates, probes, sustained
 from nijishizuku_voices import V
@@ -114,6 +115,7 @@ def audit(profile):
         check(label+' centroid', center, 550 if f in (1, 10) else 250, 2300 if f == 4 else 5500)
         print(label, *np.rint(rms).astype(int), attack, round(center))
     duplicates(x, check)
+    audit_balance(profile, check)
     sustained(profile, check)
     continuity(profile, check)
     kit = measure(str(profile))
