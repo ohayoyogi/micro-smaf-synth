@@ -7,7 +7,6 @@ from pathlib import Path
 
 import numpy as np
 
-
 import gen_canon_rock as rock
 from audit_nijishizuku import ROOT, render_notes
 from measure_drums import SR, k_weight

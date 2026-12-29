@@ -27,7 +27,9 @@ TARGET = (2116, 2034, 1868, 2116, 1880, 1909, 1743, 2034,
 
 # Keep low distorted chords audible against the bass and tame the saw
 # lead's strong upper harmonics without changing the other lead programs.
-OVERRIDES = {29: 2270, 30: 2270, 81: 1748}
+# GM 26 gets what its voice gives at trim 0 (trim only attenuates), 1 dB below
+# the other guitars.
+OVERRIDES = {26: 1888, 29: 2270, 30: 2270, 81: 1748}
 
 
 def target_rms(program):
