@@ -156,8 +156,7 @@ def pass_notes(song, base, cycle, shift):
     drums(song, base, cycle)
 
 
-def main():
-    out = sys.argv[1] if len(sys.argv) > 1 else "examples/canon-rock.mmf"
+def arrangement():
     song = Song()
     for ch, prog in PROGRAMS.items():
         song.raw(0, bytes([0xB0 | ch, 0, 0]), 0)
@@ -178,6 +177,10 @@ def main():
     song.note(end, DRUM, CRASH, 110, QUARTER * 4)
     song.note(end, DRUM, KICK, 118, QUARTER)
     end_tick = end + QUARTER * 4 + TAIL_MS // TICK_MS
+    return song, end_tick
+
+
+def smaf(song, end_tick):
     seq = song.build(end_tick)
     status = bytes([0x40] * 9 + [0x00] + [0x40] * 6)
     mtr = bytes([2, 0, 2, 2]) + status + chunk(b"Mtsq", seq)
@@ -185,6 +188,13 @@ def main():
             chunk(b"MTR\x06", mtr))
     data = b"MMMD" + (len(body) + 2).to_bytes(4, "big") + body
     data += crc16(data[:]).to_bytes(2, "big")
+    return data
+
+
+def main():
+    out = sys.argv[1] if len(sys.argv) > 1 else "examples/canon-rock.mmf"
+    song, end_tick = arrangement()
+    data = smaf(song, end_tick)
     with open(out, "wb") as f:
         f.write(data)
     print(f"{out}: {len(data)} bytes, {end_tick * TICK_MS / 1000:.1f} s")
